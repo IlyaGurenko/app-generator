@@ -189,4 +189,16 @@ public class AppConfig {
         return Long.parseLong(getProperty("generator.dispatcher.poll-interval-ms", "3000"));
     }
 
+    public int getDispatcherUnregisteredPercent() {
+        return Integer.parseInt(getProperty("generator.dispatcher.unregistered-percent", "5"));
+    }
+
+    public int getDispatcherInvalidUrlPercent() {
+        return Integer.parseInt(getProperty("generator.dispatcher.invalid-url-percent", "5"));
+    }
+
+    public String getDispatcherInvalidUrl() {
+        return getProperty("generator.dispatcher.invalid-url", "jdbc:postgresql://localhost:5999/fake_db");
+    }
+
 }

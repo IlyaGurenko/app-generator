@@ -108,6 +108,7 @@ public class GenerateEnrollVisitor extends Base implements Visitor {
             writer.write(header.toString());
             writer.newLine();
 
+            int unregisteredPercent = config.getDispatcherUnregisteredPercent();
             List<String> accountBuffer = new ArrayList<>(ACCOUNT_BATCH_SIZE);
             for (int j = 0; j < countRecords; j++) {
                 String line = getDataGenerator().generateData();
@@ -116,7 +117,9 @@ public class GenerateEnrollVisitor extends Base implements Visitor {
 
                 if (line.length() >= 130) {
                     String account = line.substring(100, 130).trim();
-                    if (!account.isEmpty()) {
+                    boolean skipRegistration = unregisteredPercent > 0
+                            && ThreadLocalRandom.current().nextInt(100) < unregisteredPercent;
+                    if (!account.isEmpty() && !skipRegistration) {
                         accountBuffer.add(account);
                         if (accountBuffer.size() >= ACCOUNT_BATCH_SIZE) {
                             getAccountDispatcherDao().insertTempAccounts(accountBuffer);

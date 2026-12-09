@@ -9,8 +9,10 @@ import ru.itone.illya4gurenko.service.db.AccountDispatcherDao;
 
 import java.net.http.HttpResponse;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * фоновый потоковый процесс: выбирает незарегистрированные счета из {@code ACC_GEN_FILES.generate_account},
@@ -95,15 +97,19 @@ public class DispatcherSyncWorker extends Base {
             return false;
         }
 
+        List<DispatcherTargetDto> targets = buildTargets(
+                accounts,
+                config.getDispatcherTargetJdbcUrl(),
+                config.getDispatcherInvalidUrl(),
+                config.getDispatcherTargetType(),
+                config.getDispatcherInvalidUrlPercent()
+        );
+
         DispatcherRegisterRequestDto requestDto = new DispatcherRegisterRequestDto(
                 batchUuid,
                 SOURCE_SYSTEM,
                 OffsetDateTime.now(),
-                List.of(new DispatcherTargetDto(
-                        config.getDispatcherTargetJdbcUrl(),
-                        config.getDispatcherTargetType(),
-                        accounts
-                ))
+                targets
         );
 
         String requestPayload;
@@ -151,6 +157,40 @@ public class DispatcherSyncWorker extends Base {
             dao.releaseBatchAccounts(batchUuid);
             return false;
         }
+    }
+
+    /**
+     * распределяет счета между рабочим и заведомо недоступным jdbc-url согласно заданному проценту
+     */
+    List<DispatcherTargetDto> buildTargets(
+            List<String> accounts,
+            String validJdbcUrl,
+            String invalidJdbcUrl,
+            String type,
+            int invalidUrlPercent
+    ) {
+        if (invalidUrlPercent <= 0) {
+            return List.of(new DispatcherTargetDto(validJdbcUrl, type, accounts));
+        }
+
+        List<String> validAccounts = new ArrayList<>();
+        List<String> invalidAccounts = new ArrayList<>();
+        for (String account : accounts) {
+            if (ThreadLocalRandom.current().nextInt(100) < invalidUrlPercent) {
+                invalidAccounts.add(account);
+            } else {
+                validAccounts.add(account);
+            }
+        }
+
+        List<DispatcherTargetDto> targets = new ArrayList<>(2);
+        if (!validAccounts.isEmpty()) {
+            targets.add(new DispatcherTargetDto(validJdbcUrl, type, validAccounts));
+        }
+        if (!invalidAccounts.isEmpty()) {
+            targets.add(new DispatcherTargetDto(invalidJdbcUrl, type, invalidAccounts));
+        }
+        return targets;
     }
 
     private boolean pollCheckRegister(AccountDispatcherDao dao, DispatcherClient client, UUID batchUuid)
