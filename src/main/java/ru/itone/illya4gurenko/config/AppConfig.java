@@ -1,16 +1,20 @@
 package ru.itone.illya4gurenko.config;
 
+import org.yaml.snakeyaml.Yaml;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.Charset;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.List;
+import java.util.Map;
 import java.util.Properties;
 
 /**
  * Синглтон-класс для управления конфигурацией приложения.
- * Загружает настройки из ресурсов {@code application.properties}.
+ * Загружает настройки из YAML-конфигурации {@code application.yaml} / {@code application.yml}.
  */
 public class AppConfig {
 
@@ -18,7 +22,7 @@ public class AppConfig {
     private final Properties properties = new Properties();
 
     private AppConfig() {
-        //java -Dgenerator.file.property=./config/application.properties \
+        //java -Dgenerator.file.property=./config/application.yaml \
         //     -Dgenerator.file.logback=./config/file-logback.xml \
         //     -jar build/libs/generator_mock_file-1.0-all.jar
         String externalPropPath = System.getProperty("generator.file.property");
@@ -28,30 +32,73 @@ public class AppConfig {
             Path path = Paths.get(externalPropPath);
             if (Files.exists(path)) {
                 try (InputStream input = Files.newInputStream(path)) {
-                    properties.load(input);
+                    loadConfigStream(input, externalPropPath.endsWith(".properties"));
                     loadedExternal = true;
-                    System.out.println("Loaded external application properties from: " + path.toAbsolutePath());
+                    System.out.println("Loaded external application config from: " + path.toAbsolutePath());
                 } catch (IOException e) {
-                    System.err.println("Failed to load external properties from: " + externalPropPath);
+                    System.err.println("Failed to load external config from: " + externalPropPath);
                 }
             }
         }
 
         if (!loadedExternal) {
-            try (InputStream input = AppConfig.class.getClassLoader()
-                    .getResourceAsStream("application.properties")) {
-                if (input != null) {
-                    properties.load(input);
-                } else {
-                    System.err.println("application.properties not found in classpath");
+            boolean loadedClasspath = false;
+            for (String resourceName : List.of("application.yaml", "application.yml")) {
+                try (InputStream input = AppConfig.class.getClassLoader().getResourceAsStream(resourceName)) {
+                    if (input != null) {
+                        loadConfigStream(input, false);
+                        loadedClasspath = true;
+                        break;
+                    }
+                } catch (IOException e) {
+                    throw new RuntimeException("error loading " + resourceName, e);
                 }
-            } catch (IOException e) {
-                throw new RuntimeException("error loading application.properties", e);
+            }
+            if (!loadedClasspath) {
+                System.err.println("application.yaml / application.yml not found in classpath");
             }
         }
 
         String logPath = getProperty("generator.files.log.file-path", "./logs/app.log");
         System.setProperty("dynamic.log.path", logPath);
+    }
+
+    private void loadConfigStream(InputStream input, boolean asProperties) throws IOException {
+        if (asProperties) {
+            properties.load(input);
+            return;
+        }
+        Yaml yaml = new Yaml();
+        for (Object document : yaml.loadAll(input)) {
+            if (document instanceof Map<?, ?> map) {
+                flattenMap("", map);
+            }
+        }
+    }
+
+    private void flattenMap(String prefix, Map<?, ?> source) {
+        for (Map.Entry<?, ?> entry : source.entrySet()) {
+            String key = prefix.isEmpty()
+                    ? String.valueOf(entry.getKey())
+                    : prefix + "." + entry.getKey();
+            flattenValue(key, entry.getValue());
+        }
+    }
+
+    private void flattenList(String prefix, List<?> list) {
+        for (int i = 0; i < list.size(); i++) {
+            flattenValue(prefix + "[" + i + "]", list.get(i));
+        }
+    }
+
+    private void flattenValue(String key, Object value) {
+        if (value instanceof Map<?, ?> nestedMap) {
+            flattenMap(key, nestedMap);
+        } else if (value instanceof List<?> nestedList) {
+            flattenList(key, nestedList);
+        } else {
+            properties.setProperty(key, value == null ? "" : String.valueOf(value));
+        }
     }
 
     public static AppConfig getInstance() {
