@@ -50,6 +50,9 @@ public class AppConfig {
             }
         }
 
+        // sys-config-server перекрывает локальные файлы, но не System.getProperty (см. геттеры ниже).
+        properties.putAll(ConfigServerBootstrap.load());
+
         String logPath = getProperty("generator.files.log.file-path", "./logs/app.log");
         System.setProperty("dynamic.log.path", logPath);
     }
