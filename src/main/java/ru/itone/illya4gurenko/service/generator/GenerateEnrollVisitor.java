@@ -3,6 +3,7 @@ package ru.itone.illya4gurenko.service.generator;
 import ru.itone.illya4gurenko.config.Base;
 import ru.itone.illya4gurenko.dto.ParametersRequestDto;
 import ru.itone.illya4gurenko.exception.VisitorTypeException;
+import ru.itone.illya4gurenko.metrics.MetricsRegistry;
 import ru.itone.illya4gurenko.service.sender.FileSender;
 import ru.itone.illya4gurenko.struct_file.Footer;
 import ru.itone.illya4gurenko.struct_file.Header;
@@ -91,6 +92,10 @@ public class GenerateEnrollVisitor extends Base implements Visitor {
                 } else {
                     generateValidFile(path, request.inTime(), request.countRecords());
                 }
+
+                MetricsRegistry.getInstance()
+                        .counter("itone_generator_files_total", "type", isInvalid ? "invalid" : "valid")
+                        .increment();
             } catch (IOException e) {
                 error("failed to process file generation in Visitor: {}", path, e);
                 throw new RuntimeException("file generation error", e);
@@ -250,15 +255,41 @@ public class GenerateEnrollVisitor extends Base implements Visitor {
     }
 
     private void sendFileIfEnabled(Path path) throws IOException {
-        if (config.isSendGrpcEnabled()) {
-            info("Visitor: Sending file via gRPC stream");
-            getGrpcSenderService().sendFile(path, config.getGrpcReceiverUrl());
-        } else if (config.isSendMultipartEnabled()) {
-            info("Visitor: Sending file via HTTP Multipart");
-            getMultipartSenderService().sendFile(path, config.getReceiverUrl());
-        } else if (config.isSendChunkedEnabled()) {
-            info("Visitor: Sending file via HTTP Chunked");
-            getChunkedFileSenderService().sendFile(path, config.getReceiverUrl());
+        String channel = null;
+
+        try {
+            if (config.isSendGrpcEnabled()) {
+                channel = "grpc";
+                info("Visitor: Sending file via gRPC stream");
+                getGrpcSenderService().sendFile(path, config.getGrpcReceiverUrl());
+            } else if (config.isSendMultipartEnabled()) {
+                channel = "multipart";
+                info("Visitor: Sending file via HTTP Multipart");
+                getMultipartSenderService().sendFile(path, config.getReceiverUrl());
+            } else if (config.isSendChunkedEnabled()) {
+                channel = "chunked";
+                info("Visitor: Sending file via HTTP Chunked");
+                getChunkedFileSenderService().sendFile(path, config.getReceiverUrl());
+            }
+
+            if (channel != null) {
+                countSend(channel, "success");
+            }
+        } catch (IOException e) {
+            if (channel != null) {
+                countSend(channel, "error");
+            }
+
+            throw e;
         }
+    }
+
+    /**
+     * учитывает результат отправки файла по каналу (gRPC / multipart / chunked).
+     */
+    private void countSend(String channel, String result) {
+        MetricsRegistry.getInstance()
+                .counter("itone_generator_send_total", "channel", channel, "result", result)
+                .increment();
     }
 }

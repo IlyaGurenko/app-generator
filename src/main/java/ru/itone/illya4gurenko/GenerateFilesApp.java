@@ -5,9 +5,12 @@ import com.sun.net.httpserver.HttpServer;
 import ru.itone.illya4gurenko.config.Base;
 import ru.itone.illya4gurenko.handler.DbPopulateHandler;
 import ru.itone.illya4gurenko.handler.ParametersHandler;
+import ru.itone.illya4gurenko.metrics.MetricsHttpServer;
+import ru.itone.illya4gurenko.metrics.MetricsRegistry;
 import ru.itone.illya4gurenko.service.db.PostgresDataSourceManager;
 import ru.itone.illya4gurenko.service.dispatcher.DispatcherSyncWorker;
 
+import java.io.IOException;
 import java.net.InetSocketAddress;
 
 /**
@@ -37,9 +40,16 @@ public class GenerateFilesApp extends Base {
 
             PostgresDataSourceManager.getInstance().init();
             DispatcherSyncWorker.getInstance().start();
+
+            MetricsHttpServer metricsServer = startMetricsServer();
+
             Runtime.getRuntime().addShutdownHook(new Thread(() -> {
                 DispatcherSyncWorker.getInstance().stop();
                 PostgresDataSourceManager.getInstance().close();
+                if (metricsServer != null) {
+                    metricsServer.stop();
+                }
+                MetricsRegistry.getInstance().close();
             }));
 
             server.start();
@@ -48,6 +58,28 @@ public class GenerateFilesApp extends Base {
         } catch (Throwable e) {
             error("failed to start application", e);
             System.exit(1);
+        }
+    }
+
+    /**
+     * Поднимает отдельный management-сервер метрик на порту {@code generator.metrics.port}.
+     * <p>
+     * Метрики — вспомогательный контур: если порт занят, приложение продолжает работу,
+     * а в лог уходит ошибка.
+     * </p>
+     *
+     * @return запущенный сервер метрик или {@code null}, если поднять не удалось
+     */
+    private MetricsHttpServer startMetricsServer() {
+        int metricsPort = config.getMetricsPort();
+
+        try {
+            MetricsHttpServer metricsServer = new MetricsHttpServer(metricsPort);
+            metricsServer.start();
+            return metricsServer;
+        } catch (IOException e) {
+            error("failed to start metrics server on port " + metricsPort, e);
+            return null;
         }
     }
 }

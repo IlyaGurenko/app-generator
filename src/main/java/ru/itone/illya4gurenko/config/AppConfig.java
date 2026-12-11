@@ -73,6 +73,13 @@ public class AppConfig {
         return Integer.parseInt(getProperty("generator.files.server.port", "8080"));
     }
 
+    /**
+     * Порт отдельного management-сервера метрик ({@code /actuator/prometheus}).
+     */
+    public int getMetricsPort() {
+        return Integer.parseInt(getProperty("generator.metrics.port", "8090"));
+    }
+
     public String getServerEndpointPost() {
         return getProperty("generator.files.server.endpoint.post", "/api/parametres");
     }

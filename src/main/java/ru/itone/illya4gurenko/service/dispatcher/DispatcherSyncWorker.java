@@ -5,6 +5,7 @@ import ru.itone.illya4gurenko.dto.DispatcherCheckResponseDto;
 import ru.itone.illya4gurenko.dto.DispatcherRegisterRequestDto;
 import ru.itone.illya4gurenko.dto.DispatcherRegisterResponseDto;
 import ru.itone.illya4gurenko.dto.DispatcherTargetDto;
+import ru.itone.illya4gurenko.metrics.MetricsRegistry;
 import ru.itone.illya4gurenko.service.db.AccountDispatcherDao;
 
 import java.net.http.HttpResponse;
@@ -22,6 +23,7 @@ public class DispatcherSyncWorker extends Base {
 
     private static final DispatcherSyncWorker INSTANCE = new DispatcherSyncWorker();
     private static final String SOURCE_SYSTEM = "generate-files";
+    private static final String SYNC_METRIC = "itone_generator_dispatcher_sync_total";
     private static final long CHECK_POLL_DELAY_MS = 500L;
     private static final long CHECK_TIMEOUT_MS = 60_000L;
 
@@ -118,6 +120,7 @@ public class DispatcherSyncWorker extends Base {
         } catch (Exception e) {
             error("Failed to serialize DispatcherRegisterRequestDto for batchUuid={}", batchUuid, e);
             dao.releaseBatchAccounts(batchUuid);
+            countSync("error");
             return true;
         }
 
@@ -133,6 +136,7 @@ public class DispatcherSyncWorker extends Base {
                         batchUuid, statusCode, respBody);
                 dao.updateTransactionDispatcher(batchUuid, "ERROR", respBody, statusCode);
                 dao.releaseBatchAccounts(batchUuid);
+                countSync("error");
                 return false;
             }
 
@@ -142,21 +146,35 @@ public class DispatcherSyncWorker extends Base {
                 warn("Unexpected status from /register-account for batchUuid={}: {}", batchUuid, respBody);
                 dao.updateTransactionDispatcher(batchUuid, "ERROR", respBody, statusCode);
                 dao.releaseBatchAccounts(batchUuid);
+                countSync("error");
                 return false;
             }
 
-            return pollCheckRegister(dao, client, batchUuid);
+            boolean registered = pollCheckRegister(dao, client, batchUuid);
+            countSync(registered ? "success" : "error");
+            return registered;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             dao.updateTransactionDispatcher(batchUuid, "ERROR", "Interrupted", null);
             dao.releaseBatchAccounts(batchUuid);
+            countSync("error");
             return false;
         } catch (Exception e) {
             error("Error communicating with app-dispatcher for batchUuid={}", batchUuid, e);
             dao.updateTransactionDispatcher(batchUuid, "ERROR", e.getMessage(), null);
             dao.releaseBatchAccounts(batchUuid);
+            countSync("error");
             return false;
         }
+    }
+
+    /**
+     * учитывает результат синхронизации пачки счетов с app-dispatcher.
+     */
+    private void countSync(String result) {
+        MetricsRegistry.getInstance()
+                .counter(SYNC_METRIC, "result", result)
+                .increment();
     }
 
     /**
