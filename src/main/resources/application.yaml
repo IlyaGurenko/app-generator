@@ -1,4 +1,4 @@
-generator:
+generator-mock-files:
   files:
     server:
       port: 8080
@@ -28,9 +28,12 @@ generator:
       invalid: 0
     grpc:
       receiver:
-        url: food-card-app:9090
+        url: localhost:9090
     receiver:
-      url: http://food-card-app:8081/api/files/upload
+      url: http://localhost:8081/api/files/upload
+
+  metrics:
+    port: 8090
 
   db:
     url: jdbc:oracle:thin:@//localhost:1521/XE
