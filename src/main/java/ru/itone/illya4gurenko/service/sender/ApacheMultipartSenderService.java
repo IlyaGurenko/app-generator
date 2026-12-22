@@ -8,7 +8,12 @@ import org.apache.hc.client5.http.impl.classic.HttpClients;
 import org.apache.hc.core5.http.ContentType;
 import org.apache.hc.core5.http.HttpEntity;
 import org.apache.hc.core5.http.io.entity.EntityUtils;
+import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.api.trace.SpanKind;
+import io.opentelemetry.api.trace.StatusCode;
+import io.opentelemetry.context.Scope;
 import ru.itone.illya4gurenko.config.Base;
+import ru.itone.illya4gurenko.tracing.TracingRegistry;
 
 import java.io.File;
 import java.io.IOException;
@@ -59,39 +64,55 @@ public class ApacheMultipartSenderService extends Base implements FileSender {
             throw new IOException("file not found: " + filePath);
         }
 
-        HttpPost uploadFile = new HttpPost(targetUrl);
+        TracingRegistry tracing = TracingRegistry.getInstance();
+        Span span = tracing.tracer().spanBuilder("POST " + targetUrl)
+                .setSpanKind(SpanKind.CLIENT)
+                .setAttribute("http.request.method", "POST")
+                .setAttribute("url.full", targetUrl)
+                .startSpan();
 
-        ContentType fileContentType = ContentType.create("text/plain", config.getFileCharset());
+        try (Scope ignored = span.makeCurrent()) {
+            HttpPost uploadFile = new HttpPost(targetUrl);
+            tracing.currentTraceHeaders().forEach(uploadFile::setHeader);
 
-        HttpEntity multipart = MultipartEntityBuilder.create()
+            ContentType fileContentType = ContentType.create("text/plain", config.getFileCharset());
 
-                .addTextBody("title", "Bank Client Registry", ContentType.MULTIPART_FORM_DATA)
-                .addBinaryBody("file", file, fileContentType, fileName)
-                .build();
+            HttpEntity multipart = MultipartEntityBuilder.create()
 
-        uploadFile.setEntity(multipart);
-        debug("Sending request to {}", targetUrl);
+                    .addTextBody("title", "Bank Client Registry", ContentType.MULTIPART_FORM_DATA)
+                    .addBinaryBody("file", file, fileContentType, fileName)
+                    .build();
 
-        try (CloseableHttpResponse response = httpClient.execute(uploadFile)) {
-            int statusCode = response.getCode();
+            uploadFile.setEntity(multipart);
+            debug("Sending request to {}", targetUrl);
 
-            String responseString = "";
-            HttpEntity responseEntity = response.getEntity();
-            if (responseEntity != null) {
-                responseString = EntityUtils.toString(responseEntity);
+            try (CloseableHttpResponse response = httpClient.execute(uploadFile)) {
+                int statusCode = response.getCode();
+                span.setAttribute("http.response.status_code", statusCode);
+
+                String responseString = "";
+                HttpEntity responseEntity = response.getEntity();
+                if (responseEntity != null) {
+                    responseString = EntityUtils.toString(responseEntity);
+                }
+
+                if (statusCode >= 200 && statusCode < 300) {
+                    info("file {} successfully transmitted. Code: {}. Response: {}",
+                            fileName, statusCode, responseString);
+                } else {
+                    error("failed to send file {}. Code: {}, Response: {}",
+                            fileName, statusCode, responseString);
+                    span.setStatus(StatusCode.ERROR, "HTTP " + statusCode);
+                    throw new IOException("remote server returned HTTP status: " + statusCode);
+                }
+            } catch (Exception e) {
+                span.recordException(e);
+                span.setStatus(StatusCode.ERROR, e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName());
+                error("error during Apache HTTP transfer for file: {}", fileName, e);
+                throw new IOException("multipart transfer error", e);
             }
-
-            if (statusCode >= 200 && statusCode < 300) {
-                info("file {} successfully transmitted. Code: {}. Response: {}",
-                        fileName, statusCode, responseString);
-            } else {
-                error("failed to send file {}. Code: {}, Response: {}",
-                        fileName, statusCode, responseString);
-                throw new IOException("remote server returned HTTP status: " + statusCode);
-            }
-        } catch (Exception e) {
-            error("error during Apache HTTP transfer for file: {}", fileName, e);
-            throw new IOException("multipart transfer error", e);
+        } finally {
+            span.end();
         }
     }
 }

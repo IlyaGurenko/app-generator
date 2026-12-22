@@ -9,6 +9,8 @@ import ru.itone.illya4gurenko.metrics.MetricsHttpServer;
 import ru.itone.illya4gurenko.metrics.MetricsRegistry;
 import ru.itone.illya4gurenko.service.db.PostgresDataSourceManager;
 import ru.itone.illya4gurenko.service.dispatcher.DispatcherSyncWorker;
+import ru.itone.illya4gurenko.tracing.TracingHttpHandler;
+import ru.itone.illya4gurenko.tracing.TracingRegistry;
 
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -34,8 +36,8 @@ public class GenerateFilesApp extends Base {
             String dbEndpoint = config.getDbEndpointPost();
 
             HttpServer server = HttpServer.create(new InetSocketAddress(port), 0);
-            server.createContext(endpoint, new ParametersHandler());
-            server.createContext(dbEndpoint, new DbPopulateHandler());
+            server.createContext(endpoint, new TracingHttpHandler(new ParametersHandler(), "POST " + endpoint));
+            server.createContext(dbEndpoint, new TracingHttpHandler(new DbPopulateHandler(), "POST " + dbEndpoint));
             server.setExecutor(null);
 
             PostgresDataSourceManager.getInstance().init();
@@ -50,6 +52,7 @@ public class GenerateFilesApp extends Base {
                     metricsServer.stop();
                 }
                 MetricsRegistry.getInstance().close();
+                TracingRegistry.getInstance().close();
             }));
 
             server.start();
