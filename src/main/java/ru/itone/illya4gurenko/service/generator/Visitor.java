@@ -2,12 +2,13 @@ package ru.itone.illya4gurenko.service.generator;
 
 import ru.itone.illya4gurenko.exception.VisitorTypeException;
 
+/**
+ * Интерфейс посетителя для выполнения алгоритма генерации файлов на основе переданного объекта запроса.
+ */
 public interface Visitor {
+
     /**
-     * Выполняет алгоритм генерации над переданным объектом.
-     *
-     * @param o Объект запроса
-     * @throws VisitorTypeException Если передан объект некорректного типа
+     * Выполняет генерацию файлов по переданному объекту параметров.
      */
     void visit(Object o) throws VisitorTypeException;
 }

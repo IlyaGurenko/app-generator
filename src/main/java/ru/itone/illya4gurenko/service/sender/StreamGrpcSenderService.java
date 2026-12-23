@@ -17,43 +17,42 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Сервис высокопроизводительной потоковой отправки файлов по протоколу <b>gRPC (Client Streaming)</b>.
- * <p>
- * Читает файл с диска порциями по 64 Килобайта и непрерывно передает их по HTTP/2 сокету
- * на gRPC-сервер. По завершении ожидает итоговый статус от сервера.
- * </p>
+ * Сервис потоковой отправки файлов по протоколу gRPC в режиме клиентского стриминга.
+ * Читает файл порциями по 64 КБ, передаёт чанки на gRPC-сервер и ожидает итоговый статус загрузки.
  */
-public class StreamGrpcSenderService extends Base implements FileSender{
+public class StreamGrpcSenderService extends Base implements FileSender {
 
     private static final StreamGrpcSenderService INSTANCE = new StreamGrpcSenderService();
     private static final int CHUNK_SIZE = 64 * 1024;
 
-    private StreamGrpcSenderService() {}
+    /**
+     * Запрещает прямое создание экземпляров синглтона gRPC-отправителя.
+     */
+    private StreamGrpcSenderService() {
+    }
 
+    /**
+     * Возвращает единственный экземпляр сервиса потоковой отправки файлов по gRPC.
+     */
     public static StreamGrpcSenderService getInstance() {
         return INSTANCE;
     }
 
     /**
-     * Отправляет файл на gRPC-сервер через клиентский стриминг чанков байт.
-     *
-     * @param filePath  Путь к передаваемому файлу
-     * @param targetUrl Адрес целевого gRPC-сервера в формате host:port
-     * @throws IOException При ошибках чтения файла или таймауте gRPC-соединения
+     * Передаёт локальный файл на gRPC-сервер потоком байтовых чанков и дожидается подтверждения сервера.
      */
     @Override
     public void sendFile(Path filePath, String targetUrl) throws IOException {
         String fileName = filePath.getFileName().toString();
 
-
         String cleanTarget = targetUrl
                 .replaceAll("^grpc://", "")
                 .replaceAll("^https?://", "");
 
-        info("Starting gRPC byte streaming for: {} to target: {}", fileName, cleanTarget);
+        info("Starting gRPC stream transfer: file={}, target={}", fileName, cleanTarget);
 
         if (!Files.exists(filePath)) {
-            error("File not found: {}", filePath);
+            error("File not found for gRPC transfer: path={}", filePath);
             return;
         }
 
@@ -65,25 +64,34 @@ public class StreamGrpcSenderService extends Base implements FileSender{
         CountDownLatch finishLatch = new CountDownLatch(1);
 
         StreamObserver<UploadStatus> responseObserver = new StreamObserver<>() {
+            /**
+             * Обрабатывает итоговый статус загрузки, полученный от gRPC-сервера.
+             */
             @Override
             public void onNext(UploadStatus status) {
                 if (status.getIsSuccess()) {
-                    info("gRPC stream upload SUCCESS! Message: {}, Bytes received: {}",
-                            status.getMessage(), status.getBytesReceived());
+                    info("gRPC stream upload succeeded: file={}, message={}, bytesReceived={}",
+                            fileName, status.getMessage(), status.getBytesReceived());
                 } else {
-                    error("gRPC stream upload FAILED! Message: {}", status.getMessage());
+                    error("gRPC stream upload failed: file={}, message={}", fileName, status.getMessage());
                 }
             }
 
+            /**
+             * Фиксирует ошибку, возвращённую gRPC-сервером, и освобождает ожидание завершения потока.
+             */
             @Override
             public void onError(Throwable t) {
-                error("Error received from gRPC server during streaming", t);
+                error("Error received from gRPC server during streaming: file={}", fileName, t);
                 finishLatch.countDown();
             }
 
+            /**
+             * Завершает ожидание после закрытия потока gRPC-сервером.
+             */
             @Override
             public void onCompleted() {
-                info("gRPC stream closed successfully by server");
+                info("gRPC stream closed by server: file={}", fileName);
                 finishLatch.countDown();
             }
         };
@@ -106,11 +114,11 @@ public class StreamGrpcSenderService extends Base implements FileSender{
             requestStream.onCompleted();
 
             if (!finishLatch.await(1, TimeUnit.MINUTES)) {
-                warn("gRPC streaming timeout reached");
+                warn("gRPC streaming timed out waiting for server response: file={}", fileName);
             }
 
         } catch (Exception e) {
-            error("Error while streaming byte chunks", e);
+            error("Error while streaming file chunks via gRPC: file={}", fileName, e);
             requestStream.onError(e);
         } finally {
             channel.shutdown();

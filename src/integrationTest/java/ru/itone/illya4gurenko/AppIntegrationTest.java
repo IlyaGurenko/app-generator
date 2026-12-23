@@ -43,20 +43,20 @@ class AppIntegrationTest {
         Files.createDirectories(outputDir);
 
         System.setProperty("file.out", outputDir.toString());
-        System.setProperty("generator.files.file.out", outputDir.toString());
+        System.setProperty("app-generator.files.file.out", outputDir.toString());
 
-        System.setProperty("generator.files.percentage.invalid", "0");
+        System.setProperty("app-generator.files.percentage.invalid", "0");
 
-        System.setProperty("generator.files.file.send.chunked.enabled", "false");
-        System.setProperty("generator.files.file.send.multipart.enabled", "false");
-        System.setProperty("generator.files.file.send.grpc.enabled", "false");
+        System.setProperty("app-generator.files.file.send.chunked.enabled", "false");
+        System.setProperty("app-generator.files.file.send.multipart.enabled", "false");
+        System.setProperty("app-generator.files.file.send.grpc.enabled", "false");
 
         testKey = Files.createTempFile("test-secret", ".key");
         String dummyBase64Key = Base64.getEncoder().encodeToString("1234567890123456".getBytes());
         Files.writeString(testKey, dummyBase64Key);
 
         System.setProperty("crypto.key", testKey.toAbsolutePath().toString());
-        System.setProperty("generator.files.crypto.key.path", testKey.toAbsolutePath().toString());
+        System.setProperty("app-generator.files.crypto.key.path", testKey.toAbsolutePath().toString());
 
         AESCryptoService cryptoService = AESCryptoService.getInstance();
         encryptedPass = cryptoService.encrypt("12345678");

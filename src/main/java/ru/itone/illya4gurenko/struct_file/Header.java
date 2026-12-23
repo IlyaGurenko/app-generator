@@ -5,42 +5,23 @@ import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 
 /**
- * Класс структуры заголовка генерируемого файла.
- * Создается с фиксированной шириной
+ * Структура заголовочной строки генерируемого банковского реестра с фиксированной шириной полей.
  */
 public class Header {
-    /** Идентификатор заголовка */
+
     private static final char HEADER = 'H';
-
-    /** Форматтер даты в формате yyyyMMdd*/
     private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("yyyyMMdd");
-
-    /** Форматтер времени в формате HHmmss*/
     private static final DateTimeFormatter TIME_FORMATTER = DateTimeFormatter.ofPattern("HHmmss");
-
-    /** Разделитель полей*/
     private static final char FILLER = ' ';
 
-    /** Тип обработки файла: IMMEDIATE - сразу, INTIME - к определенному времени */
     private final ProcType procType;
-
-    /** Текущая дата создания заголовка */
     private final LocalDate currentDate;
-
-    /** Текущее время создания заголовка */
     private final LocalTime currentTime;
-
-    /** Запланированная дата генерации */
     private final LocalDate inTimeDate;
-
-    /** Запланированное время гкнерации */
     private final LocalTime inTimeTime;
 
     /**
-     * Конструктор заголовка для типа {@link ProcType#INTIME}
-     *
-     * @param inTimeDate Запланированная дата генерации
-     * @param inTimeTime Запланированное время генерации
+     * Создаёт заголовок отложенного реестра типа {@link ProcType#INTIME} с плановой датой и временем обработки.
      */
     public Header(LocalDate inTimeDate, LocalTime inTimeTime) {
         this.procType = ProcType.INTIME;
@@ -51,7 +32,7 @@ public class Header {
     }
 
     /**
-     * Конструктор заголовка для типа {@link ProcType#IMMEDIATE}.
+     * Создаёт заголовок немедленного реестра типа {@link ProcType#IMMEDIATE} с текущими датой и временем.
      */
     public Header() {
         this.procType = ProcType.IMMEDIATE;
@@ -62,10 +43,7 @@ public class Header {
     }
 
     /**
-     * Преобразует объект заголовка в строку фиксированной ширины согласно шаблону.
-     * <p>Для типа {@link ProcType#IMMEDIATE} формирует строку с текущей датой, временем и типом.</p>
-     * <p>Для типа {@link ProcType#INTIME} дополнительно дописывает плановую дату и время исполнения.</p>
-     * @return Форматированная заголовочная строка
+     * Форматирует заголовок в строку фиксированной ширины согласно режиму обработки файла.
      */
     @Override
     public String toString() {

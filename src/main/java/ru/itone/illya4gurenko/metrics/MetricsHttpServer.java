@@ -12,10 +12,7 @@ import java.util.concurrent.Executors;
 
 /**
  * Отдельный management-сервер метрик.
- * <p>
- * Бизнес-API остаётся на порту 8080, а метрики отдаются на 8090 по пути
- * {@code /actuator/prometheus} — это изолирует служебный трафик от прикладного.
- * </p>
+ * Отдаёт метрики Prometheus по пути {@code /actuator/prometheus} на выделенном порту.
  */
 public final class MetricsHttpServer {
 
@@ -28,9 +25,7 @@ public final class MetricsHttpServer {
     private final int port;
 
     /**
-     * Создаёт сервер метрик (без запуска).
-     *
-     * @param port порт management-сервера
+     * Создаёт и настраивает HTTP-сервер метрик на указанном порту без немедленного запуска.
      */
     public MetricsHttpServer(int port) throws IOException {
         this.port = port;
@@ -55,18 +50,18 @@ public final class MetricsHttpServer {
     }
 
     /**
-     * Запускает сервер.
+     * Запускает HTTP-сервер метрик.
      */
     public void start() {
         server.start();
-        log.info("metrics server started on port {} (path {})", port, METRICS_PATH);
+        log.info("Metrics server started on port={}, path={}", port, METRICS_PATH);
     }
 
     /**
-     * Останавливает сервер.
+     * Останавливает HTTP-сервер метрик.
      */
     public void stop() {
         server.stop(0);
-        log.info("metrics server stopped");
+        log.info("Metrics server stopped");
     }
 }

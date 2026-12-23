@@ -12,7 +12,6 @@ import ru.itone.illya4gurenko.struct_file.TitleFile;
 import java.io.BufferedWriter;
 import java.io.IOException;
 import java.nio.charset.Charset;
-
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
@@ -21,12 +20,9 @@ import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * Главный генератор банковских реестров.
- * <p>
- * Генерирует валидные и намеренно поврежденные (invalid) файлы с заголовочной строкой
- * </p>
- * После завершения записи файла на диск автоматически делегирует отправку соответствующему
- * сервису-реализации {@link FileSender} на основе настроек приложения.
+ * Основной генератор банковских реестров.
+ * Создаёт валидные и намеренно повреждённые файлы, сохраняет сгенерированные счета в PostgreSQL
+ * и при включённой доставке отправляет файлы через {@link FileSender}.
  */
 public class GenerateEnrollVisitor extends Base implements Visitor {
 
@@ -46,6 +42,9 @@ public class GenerateEnrollVisitor extends Base implements Visitor {
     private final Charset defaultCharset;
     private final int percentageInvalid;
 
+    /**
+     * Инициализирует параметры генерации из конфигурации и гарантирует существование выходного каталога.
+     */
     private GenerateEnrollVisitor() {
         this.outputDir = config.getFileOut();
         this.defaultCharset = config.getFileCharset();
@@ -54,15 +53,21 @@ public class GenerateEnrollVisitor extends Base implements Visitor {
         try {
             Files.createDirectories(outputDir);
         } catch (IOException e) {
-            error("error creating output directory: {}", outputDir, e);
-            throw new RuntimeException("error creating output dir: " + outputDir, e);
+            error("Failed to create output directory path={}", outputDir, e);
+            throw new RuntimeException("Error creating output dir: " + outputDir, e);
         }
     }
 
+    /**
+     * Возвращает единственный экземпляр генератора банковских реестров.
+     */
     public static GenerateEnrollVisitor getInstance() {
         return INSTANCE;
     }
 
+    /**
+     * Проверяет тип входного запроса и генерирует заданное количество валидных или повреждённых файлов реестра.
+     */
     @Override
     public void visit(Object o) throws VisitorTypeException {
         if (!(o instanceof ParametersRequestDto request)) {
@@ -70,20 +75,12 @@ public class GenerateEnrollVisitor extends Base implements Visitor {
                     (o != null ? o.getClass().getName() : "null"));
         }
 
-        info("Visitor generating files (inTime: {}), countFiles: {}, countRecords: {}, bank: {}, filial: {}",
+        info("Starting file generation: inTime={}, countFiles={}, countRecords={}, bank={}, filial={}",
                 request.inTime(), request.countFiles(), request.countRecords(), request.codeBank(), request.codeFilial());
 
         for (int i = 0; i < request.countFiles(); i++) {
             TitleFile titleFile = new TitleFile(request.codeBank(), request.codeFilial(), request.nameAES());
             Path path = outputDir.resolve(titleFile.toString());
-//            if(percentageInvalid == 0){
-//                try {
-//                    generateInvalidFile(path, request.inTime(), request.countRecords());
-//                    return;
-//                } catch (IOException e) {
-//                    throw new RuntimeException(e);
-//                }
-//            }
             boolean isInvalid = ThreadLocalRandom.current().nextInt(100) < percentageInvalid;
 
             try {
@@ -97,15 +94,18 @@ public class GenerateEnrollVisitor extends Base implements Visitor {
                         .counter("itone_generator_files_total", "type", isInvalid ? "invalid" : "valid")
                         .increment();
             } catch (IOException e) {
-                error("failed to process file generation in Visitor: {}", path, e);
-                throw new RuntimeException("file generation error", e);
+                error("Failed to generate file path={}", path, e);
+                throw new RuntimeException("File generation error", e);
             }
         }
-        info("Visitor file generation completed successfully");
+        info("File generation completed successfully: countFiles={}", request.countFiles());
     }
 
+    /**
+     * Генерирует валидный файл реестра, буферизует и переливает счета в БД и инициирует отправку файла.
+     */
     private void generateValidFile(Path path, LocalDateTime inTime, int countRecords) throws IOException {
-        debug("writing valid file via Visitor -> {}", path.getFileName());
+        debug("Writing valid file name={}", path.getFileName());
 
         try (BufferedWriter writer = Files.newBufferedWriter(path, defaultCharset)) {
             Header header = (inTime != null) ? new Header(inTime.toLocalDate(), inTime.toLocalTime()) : new Header();
@@ -141,11 +141,11 @@ public class GenerateEnrollVisitor extends Base implements Visitor {
 
             Footer footer = new Footer(countRecords);
             writer.write(footer.toString());
-            debug("file successfully created: {}", path.getFileName());
+            debug("Valid file written successfully: file={}", path.getFileName());
 
         } catch (IOException e) {
-            error("error writing file {}", path, e);
-            throw new IOException("error generating file", e);
+            error("Failed to write valid file path={}", path, e);
+            throw new IOException("Error generating file", e);
         }
 
         getAccountDispatcherDao().flushTempToGenerateAccount();
@@ -153,7 +153,7 @@ public class GenerateEnrollVisitor extends Base implements Visitor {
     }
 
     /**
-     * Генерирует невалидный файл с использованием именованных сценариев сбоя.
+     * Генерирует намеренно повреждённый файл по одному из предопределённых сценариев сбоя.
      */
     private void generateInvalidFile(Path path, LocalDateTime inTime, int countRecords) throws IOException {
         int corruptionType = ThreadLocalRandom.current().nextInt(TOTAL_CORRUPTION_TYPES);
@@ -163,7 +163,7 @@ public class GenerateEnrollVisitor extends Base implements Visitor {
 
         switch (corruptionType) {
             case CORRUPTION_HEADER -> {
-                warn("Bad header in {}", path.getFileName());
+                warn("Generating file with corrupted header: file={}", path.getFileName());
                 try (BufferedWriter writer = Files.newBufferedWriter(path, defaultCharset)) {
                     writer.write("header invalid");
                     writer.newLine();
@@ -175,7 +175,7 @@ public class GenerateEnrollVisitor extends Base implements Visitor {
                 }
             }
             case INVALID_COUNT_RECORDS -> {
-                warn("Invalid count records in {}", path.getFileName());
+                warn("Generating file with mismatched record count: file={}", path.getFileName());
                 try (BufferedWriter writer = Files.newBufferedWriter(path, defaultCharset)) {
                     writer.write(header.toString());
                     writer.newLine();
@@ -188,7 +188,7 @@ public class GenerateEnrollVisitor extends Base implements Visitor {
                 }
             }
             case CORRUPTION_FOOTER -> {
-                warn("Bad footer in {}", path.getFileName());
+                warn("Generating file with corrupted footer: file={}", path.getFileName());
                 try (BufferedWriter writer = Files.newBufferedWriter(path, defaultCharset)) {
                     writer.write(header.toString());
                     writer.newLine();
@@ -200,7 +200,7 @@ public class GenerateEnrollVisitor extends Base implements Visitor {
                 }
             }
             case CORRUPTION_CLIENT_RECORDS -> {
-                warn("Bad client records in {}", path.getFileName());
+                warn("Generating file with corrupted client record: file={}", path.getFileName());
                 try (BufferedWriter writer = Files.newBufferedWriter(path, defaultCharset)) {
                     writer.write(header.toString());
                     writer.newLine();
@@ -218,9 +218,10 @@ public class GenerateEnrollVisitor extends Base implements Visitor {
                 }
             }
             case INCORRECT_CHARSET -> {
-                Charset badCharset = (ThreadLocalRandom.current().nextBoolean()) ?
-                        Charset.forName("Windows-1251") : Charset.forName("KOI8-R");
-                warn("Invalid encoding ({}) in {}", badCharset.name(), path.getFileName());
+                Charset badCharset = (ThreadLocalRandom.current().nextBoolean())
+                        ? Charset.forName("Windows-1251")
+                        : Charset.forName("KOI8-R");
+                warn("Generating file with invalid charset={}: file={}", badCharset.name(), path.getFileName());
 
                 try (BufferedWriter writer = Files.newBufferedWriter(path, badCharset)) {
                     writer.write(header.toString());
@@ -233,11 +234,11 @@ public class GenerateEnrollVisitor extends Base implements Visitor {
                 }
             }
             case EMPTY_FILE -> {
-                warn("Empty file (0 bytes) generated at {}", path.getFileName());
+                warn("Generating empty file (0 bytes): file={}", path.getFileName());
                 Files.write(path, new byte[0]);
             }
             case BLANK_FILE -> {
-                warn("Spaces and newlines only in {}", path.getFileName());
+                warn("Generating blank whitespace-only file: file={}", path.getFileName());
                 try (BufferedWriter writer = Files.newBufferedWriter(path, defaultCharset)) {
                     writer.write("          \n");
                     writer.write("\r\n");
@@ -247,28 +248,31 @@ public class GenerateEnrollVisitor extends Base implements Visitor {
                     writer.write("\r\n\n\r\n");
                 }
             }
-            default -> error("invalid corruption type: {}", corruptionType);
+            default -> error("Unknown corruption type={}", corruptionType);
         }
 
-        debug("invalid file successfully written: {}", path.getFileName());
+        debug("Invalid file written successfully: file={}", path.getFileName());
         sendFileIfEnabled(path);
     }
 
+    /**
+     * Отправляет сгенерированный файл по активному транспортному каналу и фиксирует метрику результата доставки.
+     */
     private void sendFileIfEnabled(Path path) throws IOException {
         String channel = null;
 
         try {
             if (config.isSendGrpcEnabled()) {
                 channel = "grpc";
-                info("Visitor: Sending file via gRPC stream");
+                info("Sending generated file via gRPC stream: file={}", path.getFileName());
                 getGrpcSenderService().sendFile(path, config.getGrpcReceiverUrl());
             } else if (config.isSendMultipartEnabled()) {
                 channel = "multipart";
-                info("Visitor: Sending file via HTTP Multipart");
+                info("Sending generated file via HTTP multipart: file={}", path.getFileName());
                 getMultipartSenderService().sendFile(path, config.getReceiverUrl());
             } else if (config.isSendChunkedEnabled()) {
                 channel = "chunked";
-                info("Visitor: Sending file via HTTP Chunked");
+                info("Sending generated file via HTTP chunked: file={}", path.getFileName());
                 getChunkedFileSenderService().sendFile(path, config.getReceiverUrl());
             }
 
@@ -285,7 +289,7 @@ public class GenerateEnrollVisitor extends Base implements Visitor {
     }
 
     /**
-     * учитывает результат отправки файла по каналу (gRPC / multipart / chunked).
+     * Инкрементирует счётчик метрики результатов отправки файлов по выбранному транспортному каналу.
      */
     private void countSend(String channel, String result) {
         MetricsRegistry.getInstance()

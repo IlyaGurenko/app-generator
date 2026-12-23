@@ -14,7 +14,7 @@ import java.util.Base64;
 import java.util.UUID;
 
 /**
- * http-клиент для взаимодействия с сервисом {@code app-dispatcher}
+ * HTTP-клиент для взаимодействия с сервисом маршрутизации {@code app-dispatcher}.
  */
 public class DispatcherClient extends Base {
 
@@ -22,23 +22,32 @@ public class DispatcherClient extends Base {
 
     private final HttpClient httpClient;
 
+    /**
+     * Инициализирует встроенный {@link HttpClient} с таймаутом установления соединения.
+     */
     private DispatcherClient() {
         this.httpClient = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(5))
                 .build();
     }
 
+    /**
+     * Возвращает единственный экземпляр HTTP-клиента диспетчера.
+     */
     public static DispatcherClient getInstance() {
         return INSTANCE;
     }
 
     /**
-     * отправляет пачку счетов на {@code POST /register-account}
+     * Отправляет JSON-запрос регистрации пачки счетов на настроенный URL {@code app-dispatcher}.
      */
     public HttpResponse<String> registerAccount(String jsonBody) throws IOException, InterruptedException {
         return registerAccount(config.getDispatcherUrl(), jsonBody);
     }
 
+    /**
+     * Отправляет JSON-запрос регистрации пачки счетов на указанный базовый URL эндпоинта {@code POST /register-account}.
+     */
     public HttpResponse<String> registerAccount(String baseUrl, String jsonBody)
             throws IOException, InterruptedException {
         String url = normalizeBaseUrl(baseUrl) + "/register-account";
@@ -54,12 +63,15 @@ public class DispatcherClient extends Base {
     }
 
     /**
-     * запрашивает статус регистрации пачки по {@code GET /check-register/{uuid}}
+     * Запрашивает статус регистрации пачки счетов по идентификатору пачки на настроенном URL {@code app-dispatcher}.
      */
     public HttpResponse<String> checkRegister(UUID batchUuid) throws IOException, InterruptedException {
         return checkRegister(config.getDispatcherUrl(), batchUuid);
     }
 
+    /**
+     * Запрашивает статус регистрации пачки счетов по указанному базовому URL эндпоинта {@code GET /check-register/{uuid}}.
+     */
     public HttpResponse<String> checkRegister(String baseUrl, UUID batchUuid)
             throws IOException, InterruptedException {
         String url = normalizeBaseUrl(baseUrl) + "/check-register/" + batchUuid;
@@ -73,15 +85,24 @@ public class DispatcherClient extends Base {
         return httpClient.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
     }
 
+    /**
+     * Сериализует DTO запроса регистрации пачки счетов в JSON-строку.
+     */
     public String serializeRequest(DispatcherRegisterRequestDto dto) throws IOException {
         return objectMapper.writeValueAsString(dto);
     }
 
+    /**
+     * Формирует заголовок HTTP Basic-авторизации на основе учётных данных диспетчера.
+     */
     private String buildBasicAuthHeader() {
         String raw = config.getDispatcherUsername() + ":" + config.getDispatcherPassword();
         return "Basic " + Base64.getEncoder().encodeToString(raw.getBytes(StandardCharsets.UTF_8));
     }
 
+    /**
+     * Удаляет завершающий символ {@code /} из базового URL сервиса.
+     */
     private String normalizeBaseUrl(String baseUrl) {
         return baseUrl.endsWith("/") ? baseUrl.substring(0, baseUrl.length() - 1) : baseUrl;
     }

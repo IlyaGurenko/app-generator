@@ -1,4 +1,4 @@
-generator-mock-files:
+app-generator:
   files:
     server:
       port: 8080

@@ -20,11 +20,8 @@ import java.io.IOException;
 import java.nio.file.Path;
 
 /**
- * Сервис отправки файлов по протоколу HTTP с использованием формата {@code multipart/form-data}.
- * <p>
- * Реализован на базе библиотеки <b>Apache HttpClient 5</b>. Стримит данные с диска
- * напрямую в сетевой сокет без загрузки всего файла в ОЗУ.
- * </p>
+ * Сервис отправки файлов по HTTP в формате {@code multipart/form-data} на базе Apache HttpClient 5.
+ * Передаёт файл потоково с диска без загрузки всего содержимого в память.
  */
 public class ApacheMultipartSenderService extends Base implements FileSender {
 
@@ -32,20 +29,22 @@ public class ApacheMultipartSenderService extends Base implements FileSender {
 
     private final CloseableHttpClient httpClient;
 
+    /**
+     * Инициализирует стандартный экземпляр {@link CloseableHttpClient} для отправки файлов.
+     */
     private ApacheMultipartSenderService() {
         this.httpClient = HttpClients.createDefault();
     }
 
+    /**
+     * Возвращает единственный экземпляр сервиса отправки файлов по HTTP Multipart.
+     */
     public static ApacheMultipartSenderService getInstance() {
         return INSTANCE;
     }
 
     /**
-     * Отправляет файл на удаленный HTTP-сервер в формате Multipart.
-     *
-     * @param filePath  Путь к передаваемому файлу на локальном диске
-     * @param targetUrl Целевой HTTP URL приемника
-     * @throws IOException В случае ошибки сети или статуса ответа отличном от 2xx
+     * Отправляет указанный файл на удалённый HTTP-сервер в формате {@code multipart/form-data}.
      */
     @Override
     public void sendFile(Path filePath, String targetUrl) throws IOException {
@@ -53,15 +52,15 @@ public class ApacheMultipartSenderService extends Base implements FileSender {
         File file = filePath.toFile();
 
         long fileSize = file.length();
-        info("starting Apache multipart transfer for: {}, file size: {} bytes", fileName, fileSize);
+        info("Starting HTTP multipart transfer: file={}, sizeBytes={}", fileName, fileSize);
 
         if (fileSize == 0) {
-            warn("file {} size 0 ", fileName);
+            warn("File has zero size: file={}", fileName);
         }
 
         if (!file.exists()) {
-            error("file not found: {}", filePath);
-            throw new IOException("file not found: " + filePath);
+            error("File not found for HTTP multipart transfer: path={}", filePath);
+            throw new IOException("File not found: " + filePath);
         }
 
         TracingRegistry tracing = TracingRegistry.getInstance();
@@ -78,13 +77,12 @@ public class ApacheMultipartSenderService extends Base implements FileSender {
             ContentType fileContentType = ContentType.create("text/plain", config.getFileCharset());
 
             HttpEntity multipart = MultipartEntityBuilder.create()
-
                     .addTextBody("title", "Bank Client Registry", ContentType.MULTIPART_FORM_DATA)
                     .addBinaryBody("file", file, fileContentType, fileName)
                     .build();
 
             uploadFile.setEntity(multipart);
-            debug("Sending request to {}", targetUrl);
+            debug("Sending HTTP multipart request to url={}", targetUrl);
 
             try (CloseableHttpResponse response = httpClient.execute(uploadFile)) {
                 int statusCode = response.getCode();
@@ -97,19 +95,19 @@ public class ApacheMultipartSenderService extends Base implements FileSender {
                 }
 
                 if (statusCode >= 200 && statusCode < 300) {
-                    info("file {} successfully transmitted. Code: {}. Response: {}",
+                    info("File transmitted via HTTP multipart: file={}, status={}, response={}",
                             fileName, statusCode, responseString);
                 } else {
-                    error("failed to send file {}. Code: {}, Response: {}",
+                    error("Failed to send file via HTTP multipart: file={}, status={}, response={}",
                             fileName, statusCode, responseString);
                     span.setStatus(StatusCode.ERROR, "HTTP " + statusCode);
-                    throw new IOException("remote server returned HTTP status: " + statusCode);
+                    throw new IOException("Remote server returned HTTP status: " + statusCode);
                 }
             } catch (Exception e) {
                 span.recordException(e);
                 span.setStatus(StatusCode.ERROR, e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName());
-                error("error during Apache HTTP transfer for file: {}", fileName, e);
-                throw new IOException("multipart transfer error", e);
+                error("HTTP multipart transfer failed: file={}", fileName, e);
+                throw new IOException("Multipart transfer error", e);
             }
         } finally {
             span.end();

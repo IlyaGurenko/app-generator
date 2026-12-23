@@ -1,4 +1,5 @@
 package ru.itone.illya4gurenko.security;
+
 import ru.itone.illya4gurenko.config.Base;
 
 import javax.crypto.BadPaddingException;
@@ -16,12 +17,8 @@ import java.security.NoSuchAlgorithmException;
 import java.util.Base64;
 
 /**
- * Сервис симметричного шифрования и дешифрования данных по алгоритму <b>AES</b>.
- * <p>
- * Секретный ключ инициализируется из файла, путь к которому задается в свойстве {@code crypto.key.path}.
- * Если файл с ключом не найден или не задан, шифрование переходит в безопасный выключенный режим
- * ({@code isDisableCrypto = true}), и строки возвращаются в исходном виде.
- * </p>
+ * Сервис симметричного шифрования и дешифрования строк по алгоритму AES.
+ * При отсутствии файла ключа переходит в выключенный режим и возвращает исходные строки без преобразования.
  */
 public class AESCryptoService extends Base {
 
@@ -31,32 +28,36 @@ public class AESCryptoService extends Base {
     private final SecretKey secretKey;
     private boolean isDisableCrypto = true;
 
+    /**
+     * Возвращает единственный экземпляр сервиса шифрования AES.
+     */
     public static AESCryptoService getInstance() {
         return INSTANCE;
     }
 
+    /**
+     * Создаёт сервис и загружает секретный ключ AES из настроенного файла.
+     */
     private AESCryptoService() {
         this.secretKey = initSecretKey();
     }
 
     /**
-     * Инициализирует секретный ключ AES, считывая его из Base64-файла на диске.
-     *
-     * @return Объект {@link SecretKey} или {@code null}, если файл ключа недоступен
+     * Считывает секретный ключ AES в формате Base64 из файла, указанного в конфигурации.
      */
     private SecretKey initSecretKey() {
         try {
             String keyProperty = config.getCryptoKeyPath();
 
             if (keyProperty == null || keyProperty.isBlank()) {
-                info("Crypto Key path is not set. Encryption is disabled.");
+                info("Crypto key path is not set; encryption is disabled");
                 this.isDisableCrypto = true;
                 return null;
             }
 
             Path keyFilePath = Paths.get(keyProperty);
             if (!Files.exists(keyFilePath)) {
-                warn("Crypto key file not found at: {}. Encryption disabled.", keyProperty);
+                warn("Crypto key file not found at path={}; encryption is disabled", keyProperty);
                 this.isDisableCrypto = true;
                 return null;
             }
@@ -65,26 +66,22 @@ public class AESCryptoService extends Base {
             byte[] decodedKey = Base64.getDecoder().decode(base64Key.trim());
 
             this.isDisableCrypto = false;
-            info("AES Crypto Service initialized successfully.");
+            info("AES crypto service initialized successfully");
             return new SecretKeySpec(decodedKey, ALGORITHM);
 
         } catch (Exception e) {
-            error("Failed to initialize encryption key from file", e);
+            error("Failed to initialize AES encryption key from file", e);
             this.isDisableCrypto = true;
             return null;
         }
     }
 
     /**
-     * Расшифровывает строку, зашифрованную по алгоритму AES и закодированную в Base64.
-     *
-     * @param encryptedText Зашифрованная строка в формате Base64
-     * @return Исходная расшифрованная строка в UTF-8
-     * @throws RuntimeException В случае ошибки криптографических операций
+     * Расшифровывает строку в формате Base64 по алгоритму AES и возвращает исходный текст в UTF-8.
      */
     public String decrypt(String encryptedText) {
         if (isDisableCrypto || secretKey == null || encryptedText == null) {
-            info("Password decryption skipped (crypto disabled or empty input)");
+            debug("Decryption skipped because encryption is disabled or input is null");
             return encryptedText;
         }
 
@@ -98,11 +95,7 @@ public class AESCryptoService extends Base {
     }
 
     /**
-     * Зашифровывает исходную строку алгоритмом AES и кодирует результат в Base64.
-     *
-     * @param decryptedText Исходный текст для шифрования
-     * @return Зашифрованная строка в формате Base64
-     * @throws RuntimeException В случае ошибки криптографических операций
+     * Шифрует исходную строку по алгоритму AES и кодирует результат в Base64.
      */
     public String encrypt(String decryptedText) {
         if (isDisableCrypto || secretKey == null || decryptedText == null) {
@@ -118,13 +111,21 @@ public class AESCryptoService extends Base {
         }
     }
 
-    private byte[] decrypt(byte[] encryptedBytes, SecretKey secretKey) throws InvalidKeyException, IllegalBlockSizeException, BadPaddingException, NoSuchPaddingException, NoSuchAlgorithmException {
+    /**
+     * Выполняет низкоуровневое дешифрование массива байт алгоритмом AES.
+     */
+    private byte[] decrypt(byte[] encryptedBytes, SecretKey secretKey)
+            throws InvalidKeyException, IllegalBlockSizeException, BadPaddingException, NoSuchPaddingException, NoSuchAlgorithmException {
         Cipher cipher = Cipher.getInstance(ALGORITHM);
         cipher.init(Cipher.DECRYPT_MODE, secretKey);
         return cipher.doFinal(encryptedBytes);
     }
 
-    private byte[] encrypt(byte[] decryptedBytes, SecretKey secretKey) throws InvalidKeyException, IllegalBlockSizeException, BadPaddingException, NoSuchPaddingException, NoSuchAlgorithmException {
+    /**
+     * Выполняет низкоуровневое шифрование массива байт алгоритмом AES.
+     */
+    private byte[] encrypt(byte[] decryptedBytes, SecretKey secretKey)
+            throws InvalidKeyException, IllegalBlockSizeException, BadPaddingException, NoSuchPaddingException, NoSuchAlgorithmException {
         Cipher cipher = Cipher.getInstance(ALGORITHM);
         cipher.init(Cipher.ENCRYPT_MODE, secretKey);
         return cipher.doFinal(decryptedBytes);

@@ -1,6 +1,5 @@
 package ru.itone.illya4gurenko;
 
-
 import com.sun.net.httpserver.HttpServer;
 import ru.itone.illya4gurenko.config.Base;
 import ru.itone.illya4gurenko.handler.DbPopulateHandler;
@@ -16,19 +15,21 @@ import java.io.IOException;
 import java.net.InetSocketAddress;
 
 /**
- * Главная точка входа в приложение.
- * <p>
- * Считывает конфигурацию, поднимает встроенный
- * HTTP-сервер {@link HttpServer}, регистрирует обработчик маршрутов {@link ParametersHandler}
- * и начинает прослушивание входящих подключений.
- * </p>
+ * Главная точка входа в приложение {@code app-generator}.
+ * Инициализирует HTTP-сервер, пул PostgreSQL, фоновый синхронизатор с диспетчером и сервер метрик.
  */
 public class GenerateFilesApp extends Base {
 
+    /**
+     * Запускает приложение и поднимает встроенный HTTP-сервер.
+     */
     public static void main(String[] args) {
         new GenerateFilesApp().startServer();
     }
 
+    /**
+     * Настраивает маршруты HTTP-сервера, запускает инфраструктурные компоненты и регистрирует shutdown hook.
+     */
     public void startServer() {
         try {
             int port = config.getServerPort();
@@ -57,21 +58,16 @@ public class GenerateFilesApp extends Base {
 
             server.start();
 
-            info("server started on port {} with endpoint: {}", port, endpoint);
+            info("HTTP server started on port={} with endpoint={}", port, endpoint);
         } catch (Throwable e) {
-            error("failed to start application", e);
+            error("Failed to start application", e);
             System.exit(1);
         }
     }
 
     /**
-     * Поднимает отдельный management-сервер метрик на порту {@code generator.metrics.port}.
-     * <p>
-     * Метрики — вспомогательный контур: если порт занят, приложение продолжает работу,
-     * а в лог уходит ошибка.
-     * </p>
-     *
-     * @return запущенный сервер метрик или {@code null}, если поднять не удалось
+     * Поднимает отдельный management-сервер метрик на порту {@code app-generator.metrics.port}.
+     * При ошибке запуска логирует проблему и позволяет основному приложению продолжить работу.
      */
     private MetricsHttpServer startMetricsServer() {
         int metricsPort = config.getMetricsPort();
@@ -81,7 +77,7 @@ public class GenerateFilesApp extends Base {
             metricsServer.start();
             return metricsServer;
         } catch (IOException e) {
-            error("failed to start metrics server on port " + metricsPort, e);
+            error("Failed to start metrics server on port={}", metricsPort, e);
             return null;
         }
     }

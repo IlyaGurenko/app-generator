@@ -15,21 +15,28 @@ import java.sql.SQLException;
 import java.sql.Statement;
 
 /**
- * менеджер пула соединений hikaricp и миграций liquibase для postgresql
+ * Менеджер пула соединений HikariCP и миграций Liquibase для PostgreSQL.
  */
 public class PostgresDataSourceManager extends Base {
 
     private static final PostgresDataSourceManager INSTANCE = new PostgresDataSourceManager();
     private HikariDataSource dataSource;
 
-    private PostgresDataSourceManager() {}
+    /**
+     * Запрещает прямое создание экземпляров синглтона менеджера подключений.
+     */
+    private PostgresDataSourceManager() {
+    }
 
+    /**
+     * Возвращает единственный экземпляр менеджера подключений PostgreSQL.
+     */
     public static PostgresDataSourceManager getInstance() {
         return INSTANCE;
     }
 
     /**
-     * инициализирует пул соединений hikaricp и запускает миграции liquibase
+     * Инициализирует пул соединений HikariCP и применяет миграции схемы Liquibase.
      */
     public synchronized void init() {
         if (dataSource != null) {
@@ -50,9 +57,11 @@ public class PostgresDataSourceManager extends Base {
         runLiquibase();
     }
 
+    /**
+     * Создаёт схему {@code ACC_GEN_FILES} при необходимости и выполняет миграции Liquibase.
+     */
     private void runLiquibase() {
         try (Connection conn = dataSource.getConnection()) {
-            // гарантируем наличие схемы до запуска Liquibase, т.к. changelog-таблицы тоже живут в ней
             try (Statement st = conn.createStatement()) {
                 st.execute("CREATE SCHEMA IF NOT EXISTS \"ACC_GEN_FILES\"");
             }
@@ -75,12 +84,15 @@ public class PostgresDataSourceManager extends Base {
     }
 
     /**
-     * проверяет, инициализирован ли пул соединений
+     * Проверяет, инициализирован ли и открыт ли пул соединений PostgreSQL.
      */
     public boolean isInitialized() {
         return dataSource != null && !dataSource.isClosed();
     }
 
+    /**
+     * Возвращает соединение из пула HikariCP.
+     */
     public Connection getConnection() throws SQLException {
         if (dataSource == null) {
             throw new IllegalStateException("PostgresDataSourceManager is not initialized");
@@ -88,9 +100,13 @@ public class PostgresDataSourceManager extends Base {
         return dataSource.getConnection();
     }
 
+    /**
+     * Закрывает пул соединений HikariCP при остановке приложения.
+     */
     public void close() {
         if (dataSource != null && !dataSource.isClosed()) {
             dataSource.close();
+            info("PostgreSQL connection pool closed");
         }
     }
 }

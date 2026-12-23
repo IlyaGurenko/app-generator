@@ -12,12 +12,8 @@ import io.micrometer.prometheusmetrics.PrometheusConfig;
 import io.micrometer.prometheusmetrics.PrometheusMeterRegistry;
 
 /**
- * Синглтон-реестр метрик приложения.
- * <p>
- * В отличие от Spring Boot Actuator здесь нет автоконфигурации: реестр создаётся вручную,
- * а стандартные JVM/process-метрики подключаются биндерами Micrometer.
- * Точка съёма — отдельный management-сервер {@link MetricsHttpServer} на порту 8090.
- * </p>
+ * Синглтон-реестр метрик приложения на базе Micrometer и Prometheus.
+ * Регистрирует стандартные биндеры JVM и предоставляет доступ к прикладным счётчикам, таймерам и гистограммам.
  */
 public final class MetricsRegistry {
 
@@ -26,6 +22,9 @@ public final class MetricsRegistry {
     private final PrometheusMeterRegistry registry = new PrometheusMeterRegistry(PrometheusConfig.DEFAULT);
     private final JvmGcMetrics gcMetrics = new JvmGcMetrics();
 
+    /**
+     * Инициализирует реестр Prometheus и подключает стандартные биндеры метрик JVM и процессора.
+     */
     private MetricsRegistry() {
         new ClassLoaderMetrics().bindTo(registry);
         new JvmMemoryMetrics().bindTo(registry);
@@ -34,43 +33,43 @@ public final class MetricsRegistry {
         gcMetrics.bindTo(registry);
     }
 
+    /**
+     * Возвращает единственный экземпляр реестра метрик.
+     */
     public static MetricsRegistry getInstance() {
         return INSTANCE;
     }
 
     /**
-     * Возвращает (или регистрирует) счётчик.
-     *
-     * @param name имя метрики в стиле Micrometer, например {@code itone_generator_files_total}
-     * @param tags пары {@code ключ, значение}
+     * Возвращает существующий или регистрирует новый счётчик Micrometer с указанными тегами.
      */
     public Counter counter(String name, String... tags) {
         return Counter.builder(name).tags(tags).register(registry);
     }
 
     /**
-     * Возвращает (или регистрирует) таймер.
+     * Возвращает существующий или регистрирует новый таймер Micrometer с указанными тегами.
      */
     public Timer timer(String name, String... tags) {
         return Timer.builder(name).tags(tags).register(registry);
     }
 
     /**
-     * Возвращает (или регистрирует) распределение (например, размер файла).
+     * Возвращает существующее или регистрирует новое распределение значений с указанными тегами.
      */
     public DistributionSummary summary(String name, String... tags) {
         return DistributionSummary.builder(name).tags(tags).register(registry);
     }
 
     /**
-     * Отдаёт текущее состояние реестра в формате Prometheus.
+     * Возвращает текущий снимок всех метрик реестра в текстовом формате Prometheus.
      */
     public String scrape() {
         return registry.scrape();
     }
 
     /**
-     * Освобождает ресурсы биндеров при остановке приложения.
+     * Освобождает ресурсы биндеров и закрывает реестр метрик при остановке приложения.
      */
     public void close() {
         gcMetrics.close();

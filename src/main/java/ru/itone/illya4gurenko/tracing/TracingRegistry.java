@@ -22,13 +22,8 @@ import org.slf4j.LoggerFactory;
 import java.util.Map;
 
 /**
- * Синглтон OpenTelemetry для generator-mock-files.
- * <p>
- * Модуль не использует Spring/Quarkus, поэтому SDK создаётся вручную:
- * OTLP gRPC exporter отправляет спаны в Grafana Tempo. Настройки берутся
- * из стандартных переменных окружения: {@code OTEL_SDK_DISABLED},
- * {@code OTEL_EXPORTER_OTLP_ENDPOINT}, {@code OTEL_SERVICE_NAME}.
- * </p>
+ * Синглтон OpenTelemetry для сервиса app-generator.
+ * Настраивает SDK и OTLP gRPC exporter для отправки спанов в Grafana Tempo.
  */
 public final class TracingRegistry {
 
@@ -37,7 +32,7 @@ public final class TracingRegistry {
     private static final TracingRegistry INSTANCE = new TracingRegistry();
 
     private static final String DEFAULT_ENDPOINT = "http://tempo:4317";
-    private static final String DEFAULT_SERVICE_NAME = "generator-mock-files";
+    private static final String DEFAULT_SERVICE_NAME = "app-generator";
 
     private static final TextMapGetter<Headers> HEADERS_GETTER = new TextMapGetter<>() {
         @Override
@@ -61,6 +56,9 @@ public final class TracingRegistry {
     private final SdkTracerProvider tracerProvider;
     private final Tracer tracer;
 
+    /**
+     * Инициализирует OpenTelemetry SDK из переменных окружения или включает режим no-op.
+     */
     private TracingRegistry() {
         boolean disabled = parseBoolean(env("OTEL_SDK_DISABLED", "false"));
         if (disabled) {
@@ -97,10 +95,16 @@ public final class TracingRegistry {
         log.info("OpenTelemetry tracing enabled: service={}, endpoint={}", serviceName, endpoint);
     }
 
+    /**
+     * Возвращает единственный экземпляр реестра трассировки.
+     */
     public static TracingRegistry getInstance() {
         return INSTANCE;
     }
 
+    /**
+     * Возвращает настроенный экземпляр {@link Tracer} для создания спанов.
+     */
     public Tracer tracer() {
         return tracer;
     }
@@ -139,11 +143,17 @@ public final class TracingRegistry {
         }
     }
 
+    /**
+     * Возвращает значение переменной окружения или значение по умолчанию.
+     */
     private static String env(String name, String defaultValue) {
         String value = System.getenv(name);
         return value == null || value.isBlank() ? defaultValue : value;
     }
 
+    /**
+     * Преобразует строковое значение флага окружения в логический тип.
+     */
     private static boolean parseBoolean(String value) {
         return "true".equalsIgnoreCase(value) || "1".equals(value);
     }

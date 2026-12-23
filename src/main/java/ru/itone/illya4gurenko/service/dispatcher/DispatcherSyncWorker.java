@@ -16,8 +16,8 @@ import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * фоновый потоковый процесс: выбирает незарегистрированные счета из {@code ACC_GEN_FILES.generate_account},
- * отправляет их пачкой в {@code app-dispatcher} и отслеживает статус завершения регистрации
+ * Фоновый воркер синхронизации счетов с {@code app-dispatcher}.
+ * Выбирает незарегистрированные счета из {@code ACC_GEN_FILES.generate_account}, отправляет их пачкой и опрашивает статус завершения.
  */
 public class DispatcherSyncWorker extends Base {
 
@@ -30,14 +30,21 @@ public class DispatcherSyncWorker extends Base {
     private volatile boolean running = false;
     private Thread workerThread;
 
-    private DispatcherSyncWorker() {}
+    /**
+     * Запрещает прямое создание экземпляров синглтона воркера.
+     */
+    private DispatcherSyncWorker() {
+    }
 
+    /**
+     * Возвращает единственный экземпляр воркера синхронизации с диспетчером.
+     */
     public static DispatcherSyncWorker getInstance() {
         return INSTANCE;
     }
 
     /**
-     * запускает фоновый демон-поток синхронизации счетов с {@code app-dispatcher}
+     * Запускает фоновый демон-поток синхронизации счетов с {@code app-dispatcher}.
      */
     public synchronized void start() {
         if (running) {
@@ -47,12 +54,12 @@ public class DispatcherSyncWorker extends Base {
         workerThread = new Thread(this::runLoop, "dispatcher-sync-worker");
         workerThread.setDaemon(true);
         workerThread.start();
-        info("DispatcherSyncWorker started (batchSize={}, pollIntervalMs={})",
+        info("DispatcherSyncWorker started: batchSize={}, pollIntervalMs={}",
                 config.getDispatcherBatchSize(), config.getDispatcherPollIntervalMs());
     }
 
     /**
-     * останавливает фоновый поток
+     * Останавливает фоновый поток синхронизации счетов.
      */
     public synchronized void stop() {
         running = false;
@@ -62,6 +69,9 @@ public class DispatcherSyncWorker extends Base {
         info("DispatcherSyncWorker stopped");
     }
 
+    /**
+     * Выполняет бесконечный цикл опроса очереди незарегистрированных счетов до остановки воркера.
+     */
     private void runLoop() {
         while (running) {
             try {
@@ -85,9 +95,7 @@ public class DispatcherSyncWorker extends Base {
     }
 
     /**
-     * обрабатывает одну пачку незарегистрированных счетов
-     *
-     * @return {@code true}, если пачка была найдена и обработана; {@code false}, если очередь пуста
+     * Захватывает и отправляет в {@code app-dispatcher} одну пачку незарегистрированных счетов.
      */
     boolean processNextBatch() {
         AccountDispatcherDao dao = getAccountDispatcherDao();
@@ -143,7 +151,7 @@ public class DispatcherSyncWorker extends Base {
             DispatcherRegisterResponseDto parsedReg = objectMapper.readValue(
                     respBody, DispatcherRegisterResponseDto.class);
             if (!"ACCEPTED".equalsIgnoreCase(parsedReg.status())) {
-                warn("Unexpected status from /register-account for batchUuid={}: {}", batchUuid, respBody);
+                warn("Unexpected status from /register-account for batchUuid={}, body={}", batchUuid, respBody);
                 dao.updateTransactionDispatcher(batchUuid, "ERROR", respBody, statusCode);
                 dao.releaseBatchAccounts(batchUuid);
                 countSync("error");
@@ -169,7 +177,7 @@ public class DispatcherSyncWorker extends Base {
     }
 
     /**
-     * учитывает результат синхронизации пачки счетов с app-dispatcher.
+     * Инкрементирует счётчик метрики результатов синхронизации пачек с {@code app-dispatcher}.
      */
     private void countSync(String result) {
         MetricsRegistry.getInstance()
@@ -178,7 +186,7 @@ public class DispatcherSyncWorker extends Base {
     }
 
     /**
-     * распределяет счета между рабочим и заведомо недоступным jdbc-url согласно заданному проценту
+     * Распределяет счета между рабочим и заведомо недоступным JDBC URL согласно заданному проценту ошибок.
      */
     List<DispatcherTargetDto> buildTargets(
             List<String> accounts,
@@ -211,6 +219,9 @@ public class DispatcherSyncWorker extends Base {
         return targets;
     }
 
+    /**
+     * Периодически опрашивает статус регистрации пачки в {@code app-dispatcher} до завершения или истечения таймаута.
+     */
     private boolean pollCheckRegister(AccountDispatcherDao dao, DispatcherClient client, UUID batchUuid)
             throws Exception {
         long deadline = System.currentTimeMillis() + CHECK_TIMEOUT_MS;
@@ -223,7 +234,7 @@ public class DispatcherSyncWorker extends Base {
             String body = checkResp.body();
 
             if (statusCode < 200 || statusCode >= 300) {
-                warn("GET /check-register/{} returned HTTP {}, body={}", batchUuid, statusCode, body);
+                warn("GET /check-register/{} returned HTTP status={}, body={}", batchUuid, statusCode, body);
                 dao.updateTransactionDispatcher(batchUuid, "ERROR", body, statusCode);
                 dao.releaseBatchAccounts(batchUuid);
                 return false;
@@ -235,19 +246,19 @@ public class DispatcherSyncWorker extends Base {
             if ("COMPLETED".equalsIgnoreCase(batchStatus)) {
                 dao.markAccountsRegistered(batchUuid);
                 dao.updateTransactionDispatcher(batchUuid, "SUCCESS", body, statusCode);
-                info("Batch {} successfully registered in app-dispatcher", batchUuid);
+                info("Batch registered successfully in app-dispatcher: batchUuid={}", batchUuid);
                 return true;
             }
 
             if ("FAILED".equalsIgnoreCase(batchStatus)) {
-                warn("Batch {} failed in app-dispatcher: {}", batchUuid, checkDto.errorMessage());
+                warn("Batch registration failed in app-dispatcher: batchUuid={}, error={}", batchUuid, checkDto.errorMessage());
                 dao.updateTransactionDispatcher(batchUuid, "ERROR", body, statusCode);
                 dao.releaseBatchAccounts(batchUuid);
                 return false;
             }
         }
 
-        warn("Timed out waiting for app-dispatcher batchUuid={}", batchUuid);
+        warn("Timed out waiting for app-dispatcher completion: batchUuid={}", batchUuid);
         dao.updateTransactionDispatcher(batchUuid, "ERROR", "Timeout waiting for COMPLETED", 504);
         dao.releaseBatchAccounts(batchUuid);
         return false;

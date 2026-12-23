@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * dto запроса на регистрацию пачки счетов в сервисе app-dispatcher
+ * DTO-запрос на регистрацию пачки счетов в сервисе {@code app-dispatcher}.
  */
 public record DispatcherRegisterRequestDto(
         UUID batchUuid,

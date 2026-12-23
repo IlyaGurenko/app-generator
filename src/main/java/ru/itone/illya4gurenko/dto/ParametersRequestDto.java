@@ -3,15 +3,8 @@ package ru.itone.illya4gurenko.dto;
 import java.time.LocalDateTime;
 
 /**
- * DTO-модель входящего HTTP-запроса на генерацию файла
- *
- * @param codeBank     код банка
- * @param codeFilial   код филиала
- * @param nameAES      Имя автоматизированной системы
- * @param countRecords Количество генерируемых клиентских записей в одном файле
- * @param countFiles   Количество генерируемых файлов
- * @param inTime       Плановое время обработки файла
-
+ * DTO-модель входящего HTTP-запроса на генерацию банковских реестров.
+ * Содержит реквизиты банка и филиала, имя АС, количество записей и файлов, а также плановое время обработки.
  */
 public record ParametersRequestDto(
         int codeBank,

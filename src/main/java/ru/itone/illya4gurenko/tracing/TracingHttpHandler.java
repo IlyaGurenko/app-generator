@@ -19,11 +19,17 @@ public final class TracingHttpHandler implements HttpHandler {
     private final HttpHandler delegate;
     private final String spanName;
 
+    /**
+     * Создаёт трассирующую обёртку для переданного HTTP-обработчика с указанным именем спана.
+     */
     public TracingHttpHandler(HttpHandler delegate, String spanName) {
         this.delegate = delegate;
         this.spanName = spanName;
     }
 
+    /**
+     * Извлекает контекст трассировки из заголовков запроса, открывает server-span и передаёт обработку делегату.
+     */
     @Override
     public void handle(HttpExchange exchange) throws IOException {
         TracingRegistry tracing = TracingRegistry.getInstance();

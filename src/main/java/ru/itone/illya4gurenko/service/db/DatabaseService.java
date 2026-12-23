@@ -1,6 +1,5 @@
 package ru.itone.illya4gurenko.service.db;
 
-
 import ru.itone.illya4gurenko.config.Base;
 import ru.itone.illya4gurenko.struct_file.GruVistaTab;
 
@@ -11,27 +10,40 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.util.List;
 
+/**
+ * Сервис прямой пакетной вставки сгенерированных записей в таблицу Oracle {@code GRU.GRU_VISTA_TAB}.
+ */
 public class DatabaseService extends Base {
 
     private static final DatabaseService INSTANCE = new DatabaseService();
     private static final int BATCH_SIZE = 1000;
 
-    private DatabaseService() {}
+    /**
+     * Запрещает прямое создание экземпляров синглтона сервиса БД.
+     */
+    private DatabaseService() {
+    }
 
+    /**
+     * Возвращает единственный экземпляр сервиса работы с Oracle.
+     */
     public static DatabaseService getInstance() {
         return INSTANCE;
     }
 
+    /**
+     * Выполняет пакетную вставку списка записей {@link GruVistaTab} в таблицу {@code GRU.GRU_VISTA_TAB} в рамках одной транзакции.
+     */
     public void insertGruVistaBatch(List<GruVistaTab> records) throws SQLException {
         String sql = """
             INSERT INTO GRU.GRU_VISTA_TAB (
-                ID, SYSTEMACCOUNT, CURRENCY, XALFA, OPERATION, TIME_STAMP, 
-                POM_ID, UTERRARIO, OLDTBAL, NEWTBAL, ADD_INFO, FILE_ID, 
+                ID, SYSTEMACCOUNT, CURRENCY, XALFA, OPERATION, TIME_STAMP,
+                POM_ID, UTERRARIO, OLDTBAL, NEWTBAL, ADD_INFO, FILE_ID,
                 FOC_STATUS, FOC_TS, FOC_TYPE
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """;
 
-        info("Starting batch insert of {} records into GRU.GRU_VISTA_TAB", records.size());
+        info("Starting batch insert into GRU.GRU_VISTA_TAB: records={}", records.size());
 
         try (Connection conn = DriverManager.getConnection(
                 config.getDbUrl(), config.getDbUser(), config.getDbPassword());
@@ -67,10 +79,10 @@ public class DatabaseService extends Base {
 
             ps.executeBatch();
             conn.commit();
-            info("Batch insert completed successfully");
+            info("Batch insert into GRU.GRU_VISTA_TAB completed successfully: records={}", count);
 
         } catch (SQLException e) {
-            error("Database insertion failed", e);
+            error("Batch insert into GRU.GRU_VISTA_TAB failed", e);
             throw e;
         }
     }

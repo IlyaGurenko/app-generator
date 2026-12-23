@@ -1,32 +1,40 @@
 package ru.itone.illya4gurenko;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import ru.itone.illya4gurenko.config.Base;
 import ru.itone.illya4gurenko.security.AESCryptoService;
 
 import java.util.Scanner;
 
 /**
- * Вспомогательное приложение.
- * Используется для примера работы де/шифрования паролей
+ * Вспомогательное консольное приложение для ручного шифрования и дешифрования строк по алгоритму AES.
  */
 public class CryptoApp extends Base {
+
+    private static final Logger log = LoggerFactory.getLogger(CryptoApp.class);
+
+    /**
+     * Запускает интерактивный цикл шифрования и дешифрования введённых значений.
+     */
     public static void main(String[] args) {
         Scanner scanner = new Scanner(System.in);
-
-        String key = args[0];
         AESCryptoService crypto = getCryptoService();
 
         while (true) {
-            System.out.println("1 - encode, 2 - decode, 0 - break: ");
+            log.info("Select mode: 1 - encrypt, 2 - decrypt, 0 - exit");
             String cmd = scanner.nextLine();
 
             if ("1".equals(cmd)) {
-                System.out.println("input password: ");
-                System.out.println("res: " + "[" + crypto.encrypt(scanner.nextLine()) + "]");
+                log.info("Enter plaintext value to encrypt");
+                String encrypted = crypto.encrypt(scanner.nextLine());
+                log.info("Encrypted result=[{}]", encrypted);
             } else if ("2".equals(cmd)) {
-                System.out.println("input encode password: ");
-                System.out.println("res: " + "[" + crypto.decrypt(scanner.nextLine())+ "]");
+                log.info("Enter Base64 ciphertext to decrypt");
+                String decrypted = crypto.decrypt(scanner.nextLine());
+                log.info("Decryption completed, length={}", decrypted != null ? decrypted.length() : 0);
             } else if ("0".equals(cmd)) {
+                log.info("Exiting CryptoApp");
                 break;
             }
         }

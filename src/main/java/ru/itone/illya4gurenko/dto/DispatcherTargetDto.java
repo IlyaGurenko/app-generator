@@ -3,7 +3,7 @@ package ru.itone.illya4gurenko.dto;
 import java.util.List;
 
 /**
- * dto целевого источника данных и списка счетов для отправки в app-dispatcher
+ * DTO целевого источника данных и привязанного к нему списка счетов для отправки в {@code app-dispatcher}.
  */
 public record DispatcherTargetDto(
         String jdbcUrl,

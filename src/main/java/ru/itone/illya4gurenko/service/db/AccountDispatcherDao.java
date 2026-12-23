@@ -12,8 +12,8 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * dao для записи сгенерированных счетов во временную таблицу
- * и переливки уникальных счетов в целевую таблицу {@code ACC_GEN_FILES.generate_account}
+ * DAO для сохранения сгенерированных счетов во временную таблицу, переливки уникальных счетов
+ * в {@code ACC_GEN_FILES.generate_account} и ведения журнала синхронизации с {@code app-dispatcher}.
  */
 public class AccountDispatcherDao extends Base {
 
@@ -68,21 +68,28 @@ public class AccountDispatcherDao extends Base {
             "SET status = ?, response_payload = ?, http_status = ?, updated_at = now() " +
             "WHERE batch_uuid = ?";
 
-    private AccountDispatcherDao() {}
+    /**
+     * Запрещает прямое создание экземпляров синглтона DAO.
+     */
+    private AccountDispatcherDao() {
+    }
 
+    /**
+     * Возвращает единственный экземпляр DAO для работы со счетами диспетчера.
+     */
     public static AccountDispatcherDao getInstance() {
         return INSTANCE;
     }
 
     /**
-     * пакетная вставка счетов в {@code temp_generate_account} без проверки уникальности
+     * Выполняет пакетную вставку счетов во временную таблицу {@code temp_generate_account}.
      */
     public void insertTempAccounts(List<String> accounts) {
         if (accounts == null || accounts.isEmpty()) {
             return;
         }
         if (!PostgresDataSourceManager.getInstance().isInitialized()) {
-            debug("PostgresDataSourceManager is not initialized, skipping insertTempAccounts");
+            debug("PostgresDataSourceManager is not initialized; skipping insertTempAccounts");
             return;
         }
 
@@ -103,19 +110,19 @@ public class AccountDispatcherDao extends Base {
     }
 
     /**
-     * атомарная переливка счетов из {@code temp_generate_account} в {@code generate_account}
-     * с удалением перелитых строк из временной таблицы
+     * Атомарно переносит уникальные счета из временной таблицы {@code temp_generate_account}
+     * в целевую таблицу {@code generate_account}.
      */
     public void flushTempToGenerateAccount() {
         if (!PostgresDataSourceManager.getInstance().isInitialized()) {
-            debug("PostgresDataSourceManager is not initialized, skipping flushTempToGenerateAccount");
+            debug("PostgresDataSourceManager is not initialized; skipping flushTempToGenerateAccount");
             return;
         }
 
         try (Connection conn = PostgresDataSourceManager.getInstance().getConnection();
              PreparedStatement ps = conn.prepareStatement(FLUSH_TEMP_TO_TARGET_SQL)) {
             int inserted = ps.executeUpdate();
-            info("Flushed temp_generate_account -> generate_account, new unique accounts: {}", inserted);
+            info("Flushed temp_generate_account to generate_account: newUniqueAccounts={}", inserted);
         } catch (SQLException e) {
             error("Failed to flush temp_generate_account to generate_account", e);
             throw new RuntimeException("Error flushing temp accounts", e);
@@ -123,7 +130,7 @@ public class AccountDispatcherDao extends Base {
     }
 
     /**
-     * захватывает пачку незарегистрированных счетов и помечает их {@code batch_uuid}
+     * Захватывает пачку незарегистрированных счетов с блокировкой {@code SKIP LOCKED} и привязывает их к {@code batch_uuid}.
      */
     public List<String> claimUnregisteredAccounts(UUID batchUuid, int limit) {
         if (!PostgresDataSourceManager.getInstance().isInitialized()) {
@@ -148,7 +155,7 @@ public class AccountDispatcherDao extends Base {
     }
 
     /**
-     * помечает счета пачки как успешно зарегистрированные в диспетчере
+     * Помечает все счета указанной пачки как успешно зарегистрированные в {@code app-dispatcher}.
      */
     public void markAccountsRegistered(UUID batchUuid) {
         if (!PostgresDataSourceManager.getInstance().isInitialized()) {
@@ -167,7 +174,7 @@ public class AccountDispatcherDao extends Base {
     }
 
     /**
-     * освобождает счета пачки при ошибке отправки или регистрации для повторной попытки
+     * Снимает привязку {@code batch_uuid} со счетов пачки при ошибке регистрации для повторной обработки.
      */
     public void releaseBatchAccounts(UUID batchUuid) {
         if (!PostgresDataSourceManager.getInstance().isInitialized()) {
@@ -185,7 +192,7 @@ public class AccountDispatcherDao extends Base {
     }
 
     /**
-     * создает запись в журнале {@code transaction_dispatcher}
+     * Добавляет запись об отправленной пачке в журнал {@code transaction_dispatcher}.
      */
     public void insertTransactionDispatcher(UUID batchUuid, String status, String requestPayload, int accountsCount) {
         if (!PostgresDataSourceManager.getInstance().isInitialized()) {
@@ -200,13 +207,13 @@ public class AccountDispatcherDao extends Base {
             ps.setInt(4, accountsCount);
             ps.executeUpdate();
         } catch (SQLException e) {
-            error("Failed to insert transaction_dispatcher for batchUuid={}", batchUuid, e);
+            error("Failed to insert transaction_dispatcher record for batchUuid={}", batchUuid, e);
             throw new RuntimeException("Error inserting transaction_dispatcher", e);
         }
     }
 
     /**
-     * обновляет статус, ответ и http-код в {@code transaction_dispatcher}
+     * Обновляет статус, тело ответа и HTTP-код записи в журнале {@code transaction_dispatcher}.
      */
     public void updateTransactionDispatcher(UUID batchUuid, String status, String responsePayload, Integer httpStatus) {
         if (!PostgresDataSourceManager.getInstance().isInitialized()) {
@@ -225,7 +232,7 @@ public class AccountDispatcherDao extends Base {
             ps.setObject(4, batchUuid);
             ps.executeUpdate();
         } catch (SQLException e) {
-            error("Failed to update transaction_dispatcher for batchUuid={}", batchUuid, e);
+            error("Failed to update transaction_dispatcher record for batchUuid={}", batchUuid, e);
         }
     }
 }

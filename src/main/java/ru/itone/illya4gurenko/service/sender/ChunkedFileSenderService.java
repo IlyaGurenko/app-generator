@@ -17,18 +17,18 @@ import java.nio.file.Path;
 import java.time.Duration;
 
 /**
- * Сервис прямой отправки сырого содержимого файла по протоколу HTTP (Raw POST / Chunked Transfer Encoding).
- * <p>
- * Реализован на базе стандартного нативного {@link HttpClient}.
- * Передает файл в открытом текстовом формате {@code text/plain}.
- * </p>
+ * Сервис прямой отправки содержимого файла по протоколу HTTP с использованием стандартного {@link HttpClient}.
+ * Передаёт файл в теле POST-запроса с типом {@code text/plain}.
  */
-public class ChunkedFileSenderService extends Base implements FileSender{
+public class ChunkedFileSenderService extends Base implements FileSender {
 
     private static final ChunkedFileSenderService INSTANCE = new ChunkedFileSenderService();
 
     private final HttpClient httpClient;
 
+    /**
+     * Инициализирует HTTP/1.1 клиент с таймаутом установления соединения.
+     */
     private ChunkedFileSenderService() {
         this.httpClient = HttpClient.newBuilder()
                 .version(HttpClient.Version.HTTP_1_1)
@@ -36,24 +36,23 @@ public class ChunkedFileSenderService extends Base implements FileSender{
                 .build();
     }
 
+    /**
+     * Возвращает единственный экземпляр сервиса отправки файлов по HTTP Chunked.
+     */
     public static ChunkedFileSenderService getInstance() {
         return INSTANCE;
     }
 
     /**
-     * Отправляет сырое содержимое файла на HTTP-сервер.
-     *
-     * @param filePath  Путь к передаваемому файлу
-     * @param targetUrl Целевой URL веб-сервера
-     * @throws IOException При ошибках ввода-вывода или неверных HTTP-статусах ответа
+     * Отправляет содержимое файла на удалённый HTTP-сервер в теле POST-запроса.
      */
     @Override
     public void sendFile(Path filePath, String targetUrl) throws IOException {
-        info("starting chunked file transfer for: {} to URL: {}", filePath.getFileName(), targetUrl);
+        info("Starting HTTP chunked transfer: file={}, targetUrl={}", filePath.getFileName(), targetUrl);
 
         if (!Files.exists(filePath)) {
-            error("file not found for chunked transfer: {}", filePath);
-            throw new IOException("file not found: " + filePath);
+            error("File not found for HTTP chunked transfer: path={}", filePath);
+            throw new IOException("File not found: " + filePath);
         }
 
         TracingRegistry tracing = TracingRegistry.getInstance();
@@ -68,21 +67,20 @@ public class ChunkedFileSenderService extends Base implements FileSender{
                     .uri(URI.create(targetUrl))
                     .header("Content-Type", "text/plain; charset=" + config.getFileCharset().name())
                     .header("X-File-Name", filePath.getFileName().toString())
-                    //chunking
                     .POST(HttpRequest.BodyPublishers.ofFile(filePath));
             tracing.currentTraceHeaders().forEach(requestBuilder::header);
             HttpRequest request = requestBuilder.build();
 
-            debug("Sending HTTP request for file: {}", filePath.getFileName());
+            debug("Sending HTTP chunked request for file={}", filePath.getFileName());
 
             HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
             span.setAttribute("http.response.status_code", response.statusCode());
 
             if (response.statusCode() >= 200 && response.statusCode() < 300) {
-                info("File {} successfully transmitted ({} bytes). Server Status: {}",
+                info("File transmitted via HTTP chunked: file={}, sizeBytes={}, status={}",
                         filePath.getFileName(), Files.size(filePath), response.statusCode());
             } else {
-                error("Failed to send file {}. Status: {}, Response: {}",
+                error("Failed to send file via HTTP chunked: file={}, status={}, response={}",
                         filePath.getFileName(), response.statusCode(), response.body());
                 span.setStatus(StatusCode.ERROR, "HTTP " + response.statusCode());
                 throw new IOException("Remote server returned HTTP status: " + response.statusCode());
@@ -92,12 +90,12 @@ public class ChunkedFileSenderService extends Base implements FileSender{
             span.recordException(e);
             span.setStatus(StatusCode.ERROR, e.getMessage() != null ? e.getMessage() : "interrupted");
             Thread.currentThread().interrupt();
-            error("Chunked file transfer interrupted for file: {}", filePath.getFileName(), e);
+            error("HTTP chunked transfer interrupted: file={}", filePath.getFileName(), e);
             throw new IOException("Transfer interrupted", e);
         } catch (Exception e) {
             span.recordException(e);
             span.setStatus(StatusCode.ERROR, e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName());
-            error("Error during chunked file transfer for file: {}", filePath.getFileName(), e);
+            error("HTTP chunked transfer failed: file={}", filePath.getFileName(), e);
             throw new IOException("Chunked transfer error", e);
         } finally {
             span.end();

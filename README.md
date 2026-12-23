@@ -114,7 +114,7 @@ Generator → GRU.GRU_VISTA_TAB → App-adapter → Kafka
 Для чистого позитивного теста:
 
 ```properties
-generator.files.percentage.invalid=0
+app-generator.files.percentage.invalid=0
 ```
 
 ## Способы доставки файла
@@ -128,21 +128,21 @@ generator.files.percentage.invalid=0
 В текущем тестовом контуре используется multipart:
 
 ```properties
-generator.files.file.send.chunked.enabled=false
-generator.files.file.send.multipart.enabled=true
-generator.files.file.send.grpc.enabled=false
+app-generator.files.file.send.chunked.enabled=false
+app-generator.files.file.send.multipart.enabled=true
+app-generator.files.file.send.grpc.enabled=false
 ```
 
 Получатель:
 
 ```properties
-generator.files.receiver.url=http://food-card-app:8081/api/files/upload
+app-generator.files.receiver.url=http://food-card-app:8081/api/files/upload
 ```
 
 gRPC endpoint при необходимости:
 
 ```properties
-generator.files.grpc.receiver.url=food-card-app:9090
+app-generator.files.grpc.receiver.url=food-card-app:9090
 ```
 
 > Не рекомендуется одновременно отправлять один и тот же файл через multipart и складывать его в shared-directory, которую сканирует `food-card`: один файл может попасть в обработку двумя путями.
@@ -152,37 +152,37 @@ generator.files.grpc.receiver.url=food-card-app:9090
 Для Docker:
 
 ```properties
-generator.files.server.port=8080
+app-generator.files.server.port=8080
 
-generator.files.file.out=/app/generated
-generator.files.file.charset=UTF-8
-generator.files.faker.locale=ru
+app-generator.files.file.out=/app/generated
+app-generator.files.file.charset=UTF-8
+app-generator.files.faker.locale=ru
 
-generator.files.server.endpoint.post=/api/parametres
+app-generator.files.server.endpoint.post=/api/parametres
 
-generator.files.log.file-path=./logs/app.log
-generator.files.logback.config.path=./config/file-logback.xml
-generator.files.crypto.key.path=./config/secret.key
+app-generator.files.log.file-path=./logs/app.log
+app-generator.files.logback.config.path=./config/file-logback.xml
+app-generator.files.crypto.key.path=./config/secret.key
 
-generator.files.percentage.invalid=0
+app-generator.files.percentage.invalid=0
 
-generator.files.file.send.chunked.enabled=false
-generator.files.file.send.multipart.enabled=true
-generator.files.file.send.grpc.enabled=false
+app-generator.files.file.send.chunked.enabled=false
+app-generator.files.file.send.multipart.enabled=true
+app-generator.files.file.send.grpc.enabled=false
 
-generator.files.grpc.receiver.url=food-card-app:9090
-generator.files.receiver.url=http://food-card-app:8081/api/files/upload
+app-generator.files.grpc.receiver.url=food-card-app:9090
+app-generator.files.receiver.url=http://food-card-app:8081/api/files/upload
 
-generator.db.url=jdbc:oracle:thin:@//food_card_oracle:1521/XE
-generator.db.user=acc_app_adapter
-generator.db.password=root
-generator.db.endpoint.post=/api/db/populate
+app-generator.db.url=jdbc:oracle:thin:@//food_card_oracle:1521/XE
+app-generator.db.user=acc_app_adapter
+app-generator.db.password=root
+app-generator.db.endpoint.post=/api/db/populate
 ```
 
 При локальном запуске вместо Docker hostname Oracle используется:
 
 ```properties
-generator.db.url=jdbc:oracle:thin:@//localhost:1521/XE
+app-generator.db.url=jdbc:oracle:thin:@//localhost:1521/XE
 ```
 
 ## Внешний конфигурационный файл
@@ -190,21 +190,21 @@ generator.db.url=jdbc:oracle:thin:@//localhost:1521/XE
 Generator читает внешний `application.properties`, только если передан JVM-параметр:
 
 ```text
--Dgenerator.file.property=/app/config/application.properties
+-Dapp-generator.file.property=/app/config/application.properties
 ```
 
 Для внешнего Logback:
 
 ```text
--Dgenerator.file.logback=/app/config/file-logback.xml
+-Dapp-generator.file.logback=/app/config/file-logback.xml
 ```
 
 Пример запуска:
 
 ```bash
 java \
-  -Dgenerator.file.property=/app/config/application.properties \
-  -Dgenerator.file.logback=/app/config/file-logback.xml \
+  -Dapp-generator.file.property=/app/config/application.properties \
+  -Dapp-generator.file.logback=/app/config/file-logback.xml \
   -jar /app/app.jar
 ```
 
@@ -235,7 +235,7 @@ shadowJar {
 Готовый JAR:
 
 ```text
-build/libs/generator_mock_file-1.0-all.jar
+build/libs/app-generator-1.0-all.jar
 ```
 
 ## Docker
@@ -249,7 +249,7 @@ FROM eclipse-temurin:21-jre-alpine
 
 WORKDIR /app
 
-COPY build/libs/generator_mock_file-1.0-all.jar /app/app.jar
+COPY build/libs/app-generator-1.0-all.jar /app/app.jar
 
 RUN mkdir -p /app/config /app/logs /app/generated
 
@@ -281,8 +281,8 @@ services:
 
     command:
       - java
-      - -Dgenerator.file.property=/app/config/application.properties
-      - -Dgenerator.file.logback=/app/config/file-logback.xml
+      - -Dapp-generator.file.property=/app/config/application.properties
+      - -Dapp-generator.file.logback=/app/config/file-logback.xml
       - -jar
       - /app/app.jar
 

@@ -2,6 +2,8 @@ package ru.itone.illya4gurenko.config;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -12,25 +14,28 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Загружает базовые настройки из sys-config-server.
- *
- * Слой имеет НИЗШИЙ приоритет: внешний application.properties
- * (-Dgenerator.file.property) и System.getProperty перекрывают эти значения.
- *
- * Активация: SYS_CONFIG_ENABLED=true или задан SYS_CONFIG_SERVER_URL.
+ * Загружает базовые настройки приложения из {@code sys-config-server}.
+ * Активируется при {@code SYS_CONFIG_ENABLED=true} или заданной переменной {@code SYS_CONFIG_SERVER_URL}.
  */
 public final class ConfigServerBootstrap {
 
-    private static final String APPLICATION = "generator-mock-files";
+    private static final Logger log = LoggerFactory.getLogger(ConfigServerBootstrap.class);
+    private static final String APPLICATION = "app-generator";
     private static final String DEFAULT_URL = "http://sys-config-server:8080";
 
     private static final HttpClient HTTP_CLIENT = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(3))
             .build();
 
+    /**
+     * Запрещает создание экземпляров утилитного класса.
+     */
     private ConfigServerBootstrap() {
     }
 
+    /**
+     * Загружает карту свойств из {@code sys-config-server}, если интеграция включена.
+     */
     public static Map<String, String> load() {
         String explicitUrl = setting("SYS_CONFIG_SERVER_URL");
         boolean enabledByFlag = Boolean.parseBoolean(settingOrDefault("SYS_CONFIG_ENABLED", "false"));
@@ -52,20 +57,22 @@ public final class ConfigServerBootstrap {
         try {
             Map<String, String> properties = fetch(url, retries, delayMs);
             if (!properties.isEmpty()) {
-                System.out.println("Loaded " + properties.size() + " properties from " + url
-                        + " (application=" + application + ", profile=" + profile + ")");
+                log.info("Loaded {} properties from url={} (application={}, profile={})",
+                        properties.size(), url, application, profile);
             }
             return properties;
         } catch (Exception e) {
             if (failFast) {
                 throw new IllegalStateException("Failed to load configuration from " + url, e);
             }
-            System.err.println("Failed to load configuration from " + url
-                    + ". Continuing with local configuration: " + e);
+            log.warn("Failed to load configuration from url={}; continuing with local configuration", url, e);
             return Map.of();
         }
     }
 
+    /**
+     * Выполняет загрузку конфигурации по HTTP с заданным числом повторных попыток и задержкой.
+     */
     private static Map<String, String> fetch(String url, int retries, long delayMs) {
         Exception last = null;
         for (int attempt = 1; attempt <= retries; attempt++) {
@@ -73,8 +80,7 @@ public final class ConfigServerBootstrap {
                 return fetchOnce(url);
             } catch (Exception e) {
                 last = e;
-                System.err.println("sys-config-server: attempt " + attempt + "/" + retries
-                        + " to load " + url + " failed: " + e);
+                log.warn("Config server fetch attempt {}/{} failed for url={}", attempt, retries, url, e);
                 if (attempt < retries && delayMs > 0) {
                     try {
                         Thread.sleep(delayMs);
@@ -88,6 +94,9 @@ public final class ConfigServerBootstrap {
         throw last != null ? new IllegalStateException(last) : new IllegalStateException("Failed to fetch config: " + url);
     }
 
+    /**
+     * Выполняет одиночный HTTP-запрос к {@code sys-config-server} и разбирает узел {@code properties}.
+     */
     private static Map<String, String> fetchOnce(String url) throws Exception {
         HttpRequest request = HttpRequest.newBuilder(URI.create(url))
                 .timeout(Duration.ofSeconds(5))
@@ -112,6 +121,9 @@ public final class ConfigServerBootstrap {
         return result;
     }
 
+    /**
+     * Считывает параметр из переменной окружения или системного свойства JVM.
+     */
     private static String setting(String name) {
         String value = System.getenv(name);
         if (value == null || value.isBlank()) {
@@ -120,11 +132,17 @@ public final class ConfigServerBootstrap {
         return value == null || value.isBlank() ? null : value.trim();
     }
 
+    /**
+     * Считывает строковый параметр или возвращает значение по умолчанию.
+     */
     private static String settingOrDefault(String name, String defaultValue) {
         String value = setting(name);
         return value == null ? defaultValue : value;
     }
 
+    /**
+     * Считывает целочисленный параметр или возвращает значение по умолчанию при ошибке разбора.
+     */
     private static int intSetting(String name, int defaultValue) {
         String value = setting(name);
         try {
@@ -134,6 +152,9 @@ public final class ConfigServerBootstrap {
         }
     }
 
+    /**
+     * Считывает параметр типа {@code long} или возвращает значение по умолчанию при ошибке разбора.
+     */
     private static long longSetting(String name, long defaultValue) {
         String value = setting(name);
         try {
@@ -143,6 +164,9 @@ public final class ConfigServerBootstrap {
         }
     }
 
+    /**
+     * Удаляет завершающий символ {@code /} из базового URL, если он присутствует.
+     */
     private static String stripTrailingSlash(String value) {
         return value.endsWith("/") ? value.substring(0, value.length() - 1) : value;
     }

@@ -13,7 +13,7 @@ FROM eclipse-temurin:21-jre-alpine
 
 WORKDIR /app
 
-COPY --from=builder /home/gradle/src/build/libs/generator_mock_file-1.0-all.jar /app/app.jar
+COPY --from=builder /home/gradle/src/build/libs/app-generator-1.0-all.jar /app/app.jar
 
 RUN mkdir -p /app/config /app/logs /app/generated
 

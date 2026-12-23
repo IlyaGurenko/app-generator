@@ -18,8 +18,8 @@ services:
 
     command:
       - java
-      - -Dgenerator.file.property=/app/config/application.properties
-      - -Dgenerator.file.logback=/app/config/file-logback.xml
+      - -Dapp-generator.file.property=/app/config/application.properties
+      - -Dapp-generator.file.logback=/app/config/file-logback.xml
       - -jar
       - /app/app.jar
 

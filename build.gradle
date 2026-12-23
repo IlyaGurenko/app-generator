@@ -108,7 +108,7 @@ protobuf {
 }
 
 shadowJar {
-    archiveBaseName.set('generator_mock_file')
+    archiveBaseName.set('app-generator')
     archiveVersion.set('1.0')
     archiveClassifier.set('all')
 
