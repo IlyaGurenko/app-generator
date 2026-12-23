@@ -5,10 +5,10 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@DisplayName("Test generating record file")
+@DisplayName("Тесты BankClient")
 class BankClientTest {
 
-    @DisplayName("Test generating record")
+    @DisplayName("Форматирование строки записи клиента по шаблону фиксированной ширины")
     @Test
     void testRecord() {
         BankClient bankClient = new BankClient(

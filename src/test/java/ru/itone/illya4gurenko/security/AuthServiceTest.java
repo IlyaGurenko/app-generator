@@ -15,7 +15,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-@DisplayName("Test service autorization")
+@DisplayName("Тесты AuthService")
 class AuthServiceTest {
 
     @Mock
@@ -29,7 +29,7 @@ class AuthServiceTest {
     }
 
     @Test
-    @DisplayName("success authorize user from whiteList")
+    @DisplayName("Успешная авторизация пользователя из белого списка")
     void testAuthorizeSuccess() {
         String username = "q1";
         String encryptedPass = "e12345678";
@@ -43,7 +43,7 @@ class AuthServiceTest {
     }
 
     @Test
-    @DisplayName("unsuccess authorize user from whiteList")
+    @DisplayName("Отказ в авторизации при неверном пароле")
     void testAuthorizeWrongPassword() {
 
         String username = "q1";
@@ -58,7 +58,7 @@ class AuthServiceTest {
     }
 
     @Test
-    @DisplayName("unsuccess authorize user not from whiteList")
+    @DisplayName("Отказ в авторизации неизвестного пользователя")
     void testAuthorizeUnknownUser() {
 
         boolean isAuthorized = authService.authorize("qqq", "123");
@@ -69,7 +69,7 @@ class AuthServiceTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"", "   "})
-    @DisplayName("Invalid data")
+    @DisplayName("Отказ в авторизации при пустых или null-учётных данных")
     void testAuthorizeEmptyInputs(String emptyInput) {
         assertAll(
                 () -> assertFalse(authService.authorize(emptyInput, "pass"), "empty user"),

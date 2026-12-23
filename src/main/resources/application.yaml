@@ -5,7 +5,7 @@ app-generator:
       endpoint:
         post: /api/parametres
     file:
-      out: /app/generated
+      out: ./generated
       charset: UTF-8
       send:
         chunked:
@@ -61,6 +61,6 @@ app-generator:
       type: POSTGRESQL
     batch-size: 500
     poll-interval-ms: 3000
-    unregistered-percent: 5
-    invalid-url-percent: 5
+    unregistered-percent: 0
+    invalid-url-percent: 0
     invalid-url: jdbc:postgresql://localhost:5999/fake_db

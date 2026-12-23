@@ -1,16 +1,15 @@
-version: "3.8"
-
 services:
-  generator-app:
+  app-generator:
     build: .
-    container_name: file-generator-service
+    container_name: app-generator
 
     ports:
       - "8080:8080"
+      - "8090:8090"
 
     volumes:
       - ./config:/app/config
-      - D:/gpb_tasks/shared_exchange:/app/generated
+      - ${SHARED_EXCHANGE_DIR:-./generated}:/app/generated
       - ./logs:/app/logs
 
     environment:
@@ -18,7 +17,7 @@ services:
 
     command:
       - java
-      - -Dapp-generator.file.property=/app/config/application.properties
+      - -Dapp-generator.file.property=/app/config/application.yaml
       - -Dapp-generator.file.logback=/app/config/file-logback.xml
       - -jar
       - /app/app.jar

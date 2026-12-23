@@ -1,7 +1,10 @@
 package ru.itone.illya4gurenko.service;
 
 import com.sun.net.httpserver.HttpServer;
-import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 import ru.itone.illya4gurenko.service.sender.ChunkedFileSenderService;
 
 import java.io.IOException;
@@ -13,7 +16,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@DisplayName("test transfer HTTP Chunked")
+@DisplayName("Тесты ChunkedFileSenderService")
 class ChunkedFileSenderServiceTest {
 
     private HttpServer mockHttpServer;
@@ -53,7 +56,7 @@ class ChunkedFileSenderServiceTest {
     }
 
     @Test
-    @DisplayName("test transfer HTTP Chunked Raw POST")
+    @DisplayName("Успешная отправка файла по HTTP Chunked Raw POST")
     void testSendFileChunkedSuccess() {
         String targetUrl = "http://localhost:" + testPort + "/upload/chunked";
 

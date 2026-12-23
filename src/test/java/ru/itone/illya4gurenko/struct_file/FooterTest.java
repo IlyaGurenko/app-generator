@@ -6,7 +6,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@DisplayName("Test generating footer")
+@DisplayName("Тесты Footer")
 class FooterTest {
     private Footer footer;
     private String result;
@@ -17,19 +17,19 @@ class FooterTest {
         result = footer.toString();
     }
 
-    @DisplayName("Test footer on null")
+    @DisplayName("Формирование непустой итоговой строки файла")
     @Test
     void testFooterNotNull(){
         assertNotNull(result, "result mustn`t be null");
     }
 
-    @DisplayName("Test footer start with T")
+    @DisplayName("Итоговая строка файла начинается с префикса T")
     @Test
     void testFooterStartWithT(){
         assertTrue(result.startsWith("T "), "result must start with char: T");
     }
 
-    @DisplayName("Test footer equals pattern")
+    @DisplayName("Соответствие итоговой строки шаблону фиксированной ширины")
     @Test
     void testFooterEqualsPattern(){
         String validResult = "T                 12";

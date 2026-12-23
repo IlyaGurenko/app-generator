@@ -1,7 +1,10 @@
 package ru.itone.illya4gurenko.service;
 
 import com.sun.net.httpserver.HttpServer;
-import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 import ru.itone.illya4gurenko.service.sender.ApacheMultipartSenderService;
 
 import java.io.IOException;
@@ -12,7 +15,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@DisplayName("test multipart transfer HTTP Multipart ")
+@DisplayName("Тесты ApacheMultipartSenderService")
 class ApacheMultipartSenderServiceTest {
 
     private HttpServer mockHttpServer;
@@ -54,7 +57,7 @@ class ApacheMultipartSenderServiceTest {
     }
 
     @Test
-    @DisplayName("success test multipart transfer")
+    @DisplayName("Успешная отправка файла по HTTP Multipart")
     void testSendFileMultipartSuccess() {
         String targetUrl = "http://localhost:" + testPort + "/upload/multipart";
 

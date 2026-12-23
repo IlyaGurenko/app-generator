@@ -1,0 +1,66 @@
+app-generator:
+  files:
+    server:
+      port: 8080
+      endpoint:
+        post: /api/parametres
+    file:
+      out: /app/generated
+      charset: UTF-8
+      send:
+        chunked:
+          enabled: false
+        multipart:
+          enabled: true
+        grpc:
+          enabled: false
+    faker:
+      locale: ru
+    log:
+      file-path: ./logs/app.log
+    logback:
+      config:
+        path: /app/config/file-logback.xml
+    crypto:
+      key:
+        path: /app/config/secret.key
+    percentage:
+      invalid: 0
+    grpc:
+      receiver:
+        url: app-publisher:9090
+    receiver:
+      url: http://app-publisher:8081/api/files/upload
+
+  metrics:
+    port: 8090
+
+  db:
+    url: jdbc:oracle:thin:@//oracle:1521/XE
+    user: acc_app_adapter
+    password: root
+    endpoint:
+      post: /api/db/populate
+
+  # PostgreSQL & HikariCP
+  pg:
+    url: jdbc:postgresql://postgres:5432/itone_db
+    user: itone_user
+    password: root
+    pool:
+      max-size: 10
+      min-idle: 2
+
+  # App-Dispatcher integration
+  dispatcher:
+    url: http://app-dispatcher:8085
+    username: generate-files
+    password: 12345678
+    target:
+      jdbc-url: jdbc:postgresql://postgres:5432/itone_db
+      type: POSTGRESQL
+    batch-size: 500
+    poll-interval-ms: 3000
+    unregistered-percent: 0
+    invalid-url-percent: 0
+    invalid-url: jdbc:postgresql://postgres:5999/fake_db

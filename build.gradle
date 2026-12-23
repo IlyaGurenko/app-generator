@@ -18,45 +18,41 @@ def grpcVersion = '1.62.2'
 def protobufVersion = '3.25.3'
 
 dependencies {
+    // База данных и миграции
+    implementation 'com.oracle.database.jdbc:ojdbc11:23.3.0.23.09'
+    implementation 'org.postgresql:postgresql:42.7.4'
+    implementation 'com.zaxxer:HikariCP:5.1.0'
+    implementation 'org.liquibase:liquibase-core:4.29.2'
+
     // gRPC и Protobuf
     implementation "io.grpc:grpc-netty-shaded:${grpcVersion}"
     implementation "io.grpc:grpc-protobuf:${grpcVersion}"
     implementation "io.grpc:grpc-stub:${grpcVersion}"
-
     compileOnly 'org.apache.tomcat:annotations-api:6.0.53'
-    implementation 'com.oracle.database.jdbc:ojdbc11:23.3.0.23.09'
+
+    // HTTP-клиенты и сериализация
+    implementation 'org.apache.httpcomponents.client5:httpclient5:5.3.1'
+    implementation 'com.fasterxml.jackson.core:jackson-databind:2.17.0'
+    implementation 'com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.17.0'
+    implementation 'org.yaml:snakeyaml:2.2'
+
+    // Наблюдаемость (метрики, логи, трейсинг)
+    implementation 'org.slf4j:slf4j-api:2.0.12'
+    implementation 'ch.qos.logback:logback-classic:1.5.3'
+    implementation 'io.micrometer:micrometer-core:1.13.6'
+    implementation 'io.micrometer:micrometer-registry-prometheus:1.13.6'
+    implementation platform('io.opentelemetry:opentelemetry-bom:1.43.0')
+    implementation 'io.opentelemetry:opentelemetry-sdk'
+    implementation 'io.opentelemetry:opentelemetry-exporter-otlp'
+
+    // Утилиты
+    implementation 'net.datafaker:datafaker:2.1.0'
+
     // Тестирование
     testImplementation platform('org.junit:junit-bom:5.10.0')
     testImplementation 'org.junit.jupiter:junit-jupiter'
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
     testImplementation 'org.mockito:mockito-junit-jupiter:5.11.0'
-
-    // Генерация данных и утилиты
-    implementation 'net.datafaker:datafaker:2.1.0'
-    implementation 'com.fasterxml.jackson.core:jackson-databind:2.17.0'
-    implementation 'com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.17.0'
-    implementation 'org.slf4j:slf4j-api:2.0.12'
-    implementation 'ch.qos.logback:logback-classic:1.5.3'
-
-    // Метрики Micrometer + Prometheus (отдельный management-порт 8090)
-    implementation 'io.micrometer:micrometer-core:1.13.6'
-    implementation 'io.micrometer:micrometer-registry-prometheus:1.13.6'
-
-    // Трейсинг OpenTelemetry (OTLP gRPC -> Grafana Tempo)
-    implementation platform('io.opentelemetry:opentelemetry-bom:1.43.0')
-    implementation 'io.opentelemetry:opentelemetry-sdk'
-    implementation 'io.opentelemetry:opentelemetry-exporter-otlp'
-
-    implementation 'org.postgresql:postgresql:42.7.4'
-    implementation 'com.zaxxer:HikariCP:5.1.0'
-    implementation 'org.liquibase:liquibase-core:4.29.2'
-
-
-    // Apache HTTP Client 5
-    implementation 'org.apache.httpcomponents.client5:httpclient5:5.3.1'
-
-    // YAML configuration
-    implementation 'org.yaml:snakeyaml:2.2'
 }
 
 test {

@@ -389,14 +389,14 @@ public class AppConfig {
      * Возвращает процент счетов, намеренно пропускаемых при регистрации в {@code app-dispatcher}.
      */
     public int getDispatcherUnregisteredPercent() {
-        return Integer.parseInt(getProperty("app-generator.dispatcher.unregistered-percent", "5"));
+        return Integer.parseInt(getProperty("app-generator.dispatcher.unregistered-percent", "0"));
     }
 
     /**
      * Возвращает процент счетов, регистрируемых с заведомо недоступным JDBC URL.
      */
     public int getDispatcherInvalidUrlPercent() {
-        return Integer.parseInt(getProperty("app-generator.dispatcher.invalid-url-percent", "5"));
+        return Integer.parseInt(getProperty("app-generator.dispatcher.invalid-url-percent", "0"));
     }
 
     /**

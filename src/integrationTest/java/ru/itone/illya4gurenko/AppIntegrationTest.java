@@ -3,7 +3,12 @@ package ru.itone.illya4gurenko;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.sun.net.httpserver.HttpServer;
-import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
 import ru.itone.illya4gurenko.config.AppConfig;
 import ru.itone.illya4gurenko.dto.ParametersRequestDto;
 import ru.itone.illya4gurenko.handler.ParametersHandler;
@@ -25,7 +30,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.TestInstance.Lifecycle.PER_CLASS;
 
 @TestInstance(PER_CLASS)
-@DisplayName("Интеграционное тестирование сервиса генерации реестров")
+@DisplayName("Тесты интеграции сервиса генерации реестров")
 class AppIntegrationTest {
 
     private HttpServer server;
@@ -88,7 +93,7 @@ class AppIntegrationTest {
     }
 
     @Test
-    @DisplayName("Успешная генерация 3 файлов (200 OK)")
+    @DisplayName("Успешная генерация 3 файлов реестра (200 OK)")
     void testSuccessFileGeneration() throws Exception {
         ParametersRequestDto testJson = new ParametersRequestDto(
                 111,
@@ -153,7 +158,7 @@ class AppIntegrationTest {
     }
 
     @Test
-    @DisplayName("Ошибка валидации при некорректных параметрах countFiles = 0 (400 Bad Request)")
+    @DisplayName("Ошибка валидации при countFiles = 0 (400 Bad Request)")
     void testBadRequestValidation() throws Exception {
         // Передаем некорректное количество файлов (0)
         ParametersRequestDto invalidPayload = new ParametersRequestDto(111, 222, "TEST", 10, 0, null);

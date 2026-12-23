@@ -1,18 +1,13 @@
 .gradle
 build/
-generated
-.idea
-logs
 !gradle/wrapper/gradle-wrapper.jar
 !**/src/main/**/build/
 !**/src/test/**/build/
 .kotlin
 *.hprof
+
 ### IntelliJ IDEA ###
-.idea/modules.xml
-.idea/jarRepositories.xml
-.idea/compiler.xml
-.idea/libraries/
+.idea/
 *.iws
 *.iml
 *.ipr
@@ -38,14 +33,22 @@ bin/
 /dist/
 /nbdist/
 /.nb-gradle/
-/.idea
-*.txt
+
 ### VS Code ###
 .vscode/
 
 ### Mac OS ###
 .DS_Store
 
-/logs
-*.log
+### Local & Helper Files ###
+*.http
 .env
+logs/
+*.log
+generated/
+*.txt
+.ai-notes/
+AGENTS.md
+AGGENTS.md
+CLAUDE.md
+GEMINI.md

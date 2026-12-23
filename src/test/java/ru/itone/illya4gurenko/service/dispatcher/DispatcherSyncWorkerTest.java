@@ -11,13 +11,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 /**
  * модульные тесты распределения счетов по валидному и невалидному jdbc-url
  */
-@DisplayName("Тестирование DispatcherSyncWorker")
+@DisplayName("Тесты DispatcherSyncWorker")
 class DispatcherSyncWorkerTest {
 
     private final DispatcherSyncWorker worker = DispatcherSyncWorker.getInstance();
 
     @Test
-    @DisplayName("при invalidUrlPercent = 0 все счета идут в рабочий jdbcUrl")
+    @DisplayName("Направление всех счетов в рабочий JDBC URL при invalidUrlPercent = 0")
     void testAllValidWhenZeroPercent() {
         List<String> accounts = List.of("ACC1", "ACC2", "ACC3");
         List<DispatcherTargetDto> targets = worker.buildTargets(
@@ -34,7 +34,7 @@ class DispatcherSyncWorkerTest {
     }
 
     @Test
-    @DisplayName("при invalidUrlPercent = 100 все счета идут в невалидный jdbcUrl")
+    @DisplayName("Направление всех счетов в невалидный JDBC URL при invalidUrlPercent = 100")
     void testAllInvalidWhenHundredPercent() {
         List<String> accounts = List.of("ACC1", "ACC2", "ACC3");
         List<DispatcherTargetDto> targets = worker.buildTargets(

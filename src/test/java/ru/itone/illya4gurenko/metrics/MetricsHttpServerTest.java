@@ -1,5 +1,6 @@
 package ru.itone.illya4gurenko.metrics;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.net.ServerSocket;
@@ -11,12 +12,14 @@ import java.net.http.HttpResponse;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+@DisplayName("Тесты MetricsHttpServer")
 class MetricsHttpServerTest {
 
     /**
      * management-сервер должен отдавать валидный Prometheus-текст с JVM-метриками.
      */
     @Test
+    @DisplayName("Отдача Prometheus-метрик JVM на management-порту")
     void shouldExposePrometheusMetricsOnManagementPort() throws Exception {
         int port;
         try (ServerSocket socket = new ServerSocket(0)) {

@@ -21,7 +21,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-@DisplayName("Тестирование DispatcherClient")
+@DisplayName("Тесты DispatcherClient")
 class DispatcherClientTest {
 
     private HttpServer mockServer;
@@ -62,7 +62,7 @@ class DispatcherClientTest {
     }
 
     @Test
-    @DisplayName("POST /register-account отправляет JSON и Basic Auth")
+    @DisplayName("Отправка JSON и Basic Auth на POST /register-account")
     void testRegisterAccount() throws Exception {
         DispatcherClient client = DispatcherClient.getInstance();
         UUID batchUuid = UUID.fromString("550e8400-e29b-41d4-a716-446655440000");
@@ -89,7 +89,7 @@ class DispatcherClientTest {
     }
 
     @Test
-    @DisplayName("GET /check-register/{uuid} отправляет Basic Auth и получает статус")
+    @DisplayName("Получение статуса регистрации с Basic Auth на GET /check-register/{uuid}")
     void testCheckRegister() throws Exception {
         DispatcherClient client = DispatcherClient.getInstance();
         UUID batchUuid = UUID.fromString("550e8400-e29b-41d4-a716-446655440000");

@@ -1,6 +1,5 @@
 package ru.itone.illya4gurenko.struct_file;
 
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -9,11 +8,11 @@ import java.time.LocalTime;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@DisplayName("Test generating header")
+@DisplayName("Тесты Header")
 class HeaderTest {
 
     @Test
-    @DisplayName("Test IMMEDIATE")
+    @DisplayName("Формирование заголовка файла в режиме IMMEDIATE")
     void testHeaderImmediate() {
         Header header = new Header();
         String result = header.toString();
@@ -26,7 +25,7 @@ class HeaderTest {
     }
 
     @Test
-    @DisplayName("Test INTIME")
+    @DisplayName("Формирование заголовка файла в режиме INTIME с датой и временем")
     void testHeaderIntime() {
         LocalDate targetDate = LocalDate.of(2026, 8, 10);
         LocalTime targetTime = LocalTime.of(15, 30, 0);

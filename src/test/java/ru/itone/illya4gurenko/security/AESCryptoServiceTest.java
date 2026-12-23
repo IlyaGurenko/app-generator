@@ -5,11 +5,11 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@DisplayName("Teat AES crypto coder")
+@DisplayName("Тесты AESCryptoService")
 class AESCryptoServiceTest {
 
     @Test
-    @DisplayName("test encrypt->decrypt")
+    @DisplayName("Успешное шифрование и расшифрование пароля")
     void testEncryptDecryptCycle() {
         AESCryptoService cryptoService = AESCryptoService.getInstance();
         String originalPass = "12345678";
@@ -24,7 +24,7 @@ class AESCryptoServiceTest {
     }
 
     @Test
-    @DisplayName("Invalid Base64")
+    @DisplayName("Ошибка расшифрования некорректной строки Base64")
     void testDecryptInvalidBase64() {
         AESCryptoService cryptoService = AESCryptoService.getInstance();
 

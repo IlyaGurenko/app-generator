@@ -3,7 +3,10 @@ package ru.itone.illya4gurenko.service;
 import io.grpc.Server;
 import io.grpc.ServerBuilder;
 import io.grpc.stub.StreamObserver;
-import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 import ru.itone.illya4gurenko.service.sender.StreamGrpcSenderService;
 import ru.itone.illya4gurenko.grpc.FileChunk;
 import ru.itone.illya4gurenko.grpc.FileUploadServiceGrpc;
@@ -17,7 +20,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@DisplayName("test grpc transfer ")
+@DisplayName("Тесты StreamGrpcSenderService")
 class StreamGrpcSenderServiceTest {
 
     private Server mockGrpcServer;
@@ -73,7 +76,7 @@ class StreamGrpcSenderServiceTest {
     }
 
     @Test
-    @DisplayName("success grps transfer gRPC Client Streaming")
+    @DisplayName("Успешная потоковая отправка файла через gRPC Client Streaming")
     void testSendFileStreamSuccess() throws IOException {
         String targetGrpcUrl = "localhost:" + testGrpcPort;
         long expectedFileSize = Files.size(tempFile);

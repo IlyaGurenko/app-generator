@@ -5,11 +5,10 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@DisplayName("Test generating title file")
+@DisplayName("Тесты TitleFile")
 class TitleFileTest {
 
-    @DisplayName("Test generating title file")
-
+    @DisplayName("Генерация имени файла реестра по шаблону")
     @Test
     void testGenerateTitle(){
         TitleFile file = new TitleFile(5, 12, "AES");
@@ -19,7 +18,7 @@ class TitleFileTest {
         assertTrue(result.startsWith("Z"), "title must start with char: Z");
     }
 
-    @DisplayName("Test generating title file")
+    @DisplayName("Инкремент порядкового номера при создании следующего имени файла")
     @Test
     void testIncrementFiles(){
         TitleFile file1 = new TitleFile(1, 2, "TEST");
